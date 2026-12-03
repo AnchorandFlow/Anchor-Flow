@@ -16,7 +16,7 @@
 // same sync path as the current Exhale screen).
 import { useState, useEffect, useRef } from "react";
 import { color, gradient, radius, shadow, font, tone, page, fullBleed } from "../design/tokens.js";
-import { readBuckets, commit, bucketItems, openCount, bucketName, toggleDone, setDone, moveTo, editText, addItem, setFields, deleteItem, fields, duePresets, dueLabel, isOverdue, EXHALED, TOMORROW, SWIPE_PX, EVERYONE } from "./exhaleModel.js";
+import { readBuckets, commit, bucketItems, openCount, bucketName, toggleDone, setDone, moveTo, editText, addItem, setFields, deleteItem, fields, duePresets, dueLabel, isOverdue, doneItems, clearDone, restoreItems, EXHALED, TOMORROW, SWIPE_PX, EVERYONE } from "./exhaleModel.js";
 import { personColor, whoOf } from "./flowData.js";
 
 var NAVY = color.anchorNavy;
@@ -38,6 +38,14 @@ function uuid() {
   try { if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID(); } catch { /* fall through */ }
   return "x-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
 }
+// "Clear done" / "Hide done": small navy text buttons, 44px tap targets.
+var TEXT_BTN = { minHeight: 44, padding: "0 10px", background: "transparent", border: "none", borderRadius: 999, fontFamily: font.body, fontSize: 14, fontWeight: 700, color: NAVY, cursor: "pointer", whiteSpace: "nowrap" };
+var HIDE_DONE_KEY = "af_exhale_hide_done"; // per device, never synced
+var UNDO_MS = 6000;
+function readHideDone() { try { return localStorage.getItem(HIDE_DONE_KEY) === "1"; } catch { return false; } }
+function writeHideDone(on) { try { if (on) localStorage.setItem(HIDE_DONE_KEY, "1"); else localStorage.removeItem(HIDE_DONE_KEY); } catch { /* storage blocked */ } }
+function itemsWord(n) { return n === 1 ? "1 item" : n + " items"; }
+
 function goTab(tab) { try { window.dispatchEvent(new CustomEvent("af-set-tab", { detail: tab })); } catch { /* no window */ } }
 function firstName(p) { return String((p && p.name) || "").trim().split(/\s+/)[0] || "Someone"; }
 
@@ -229,6 +237,9 @@ export default function RedesignExhale(props) {
   var [overIdx, setOverIdx] = useState(null);
   var [draft, setDraft] = useState("");
   var [flash, setFlash] = useState(false);
+  var [hideDone, setHideDone] = useState(readHideDone);
+  var [undo, setUndo] = useState(null); // { message, removed } for the 6s "Cleared N items · Undo" toast
+  var undoTimer = useRef(null);
   var me = props.myPersonId || null;
   var people = Array.isArray(props.people) ? props.people : [];
   var now = props.now ? props.now() : new Date();
@@ -247,7 +258,27 @@ export default function RedesignExhale(props) {
     return function () { window.removeEventListener("keydown", onKey); };
   }, [moveFor]);
 
+  useEffect(function () { return function () { clearTimeout(undoTimer.current); }; }, []);
+
   function apply(fn) { setB(commit(fn)); }
+  // Clear checked items from one bucket (idx) or all (null). No confirm —
+  // the toast's Undo puts them back exactly where they were.
+  function onClearDone(idx) {
+    var removed = [];
+    apply(function (cur) { var r = clearDone(cur, idx, me); removed = r.removed; return r.next; });
+    if (!removed.length) return;
+    if (expandedId && removed.some(function (r) { return r.item.id === expandedId; })) setExpandedId(null);
+    clearTimeout(undoTimer.current);
+    setUndo({ message: "Cleared " + itemsWord(removed.length), removed: removed });
+    undoTimer.current = setTimeout(function () { setUndo(null); }, UNDO_MS);
+  }
+  function onUndo() {
+    var u = undo;
+    clearTimeout(undoTimer.current);
+    setUndo(null);
+    if (u) apply(function (cur) { return restoreItems(cur, u.removed); });
+  }
+  function onHideDone() { var v = !hideDone; setHideDone(v); writeHideDone(v); }
   function onToggle(id) { apply(function (cur) { return toggleDone(cur, id); }); }
   function onEdit(id, text) { apply(function (cur) { return editText(cur, id, text); }); }
   function onMove(id, idx) { setMoveFor(null); apply(function (cur) { return moveTo(cur, id, idx); }); }
@@ -281,6 +312,7 @@ export default function RedesignExhale(props) {
   }
 
   var names = [0, 1, 2, 3, 4].map(function (i) { return bucketName(b, i); });
+  var totalDone = doneItems(b, null, me).length;
   var movingItem = moveFor ? b.items.filter(function (x) { return x && x.id === moveFor; })[0] : null;
   var draggingItem = dragId ? b.items.filter(function (x) { return x && x.id === dragId; })[0] : null;
 
@@ -294,6 +326,12 @@ export default function RedesignExhale(props) {
             <span aria-hidden="true" style={{ width: 7, height: 7, borderLeft: "2px solid " + NAVY, borderBottom: "2px solid " + NAVY, transform: "rotate(45deg)", display: "inline-block" }} />Flow
           </button>
           <h1 style={{ margin: 0, fontFamily: font.heading, fontSize: 28, fontWeight: 700 }}>Exhale</h1>
+          {totalDone > 0 && (
+            <div style={{ marginLeft: "auto", display: "flex", gap: 2, flexWrap: "wrap", justifyContent: "flex-end" }}>
+              <button type="button" data-testid="exhale-hide-done" aria-pressed={hideDone} onClick={onHideDone} style={TEXT_BTN}>{hideDone ? "Show done" : "Hide done"}</button>
+              <button type="button" data-testid="exhale-clear-all" onClick={function () { onClearDone(null); }} style={TEXT_BTN}>{"Clear all done (" + totalDone + ")"}</button>
+            </div>
+          )}
         </div>
 
         <form onSubmit={add} data-testid="exhale-quickadd" style={{ display: "flex", gap: 10, background: "#FFFFFF", borderRadius: radius.lg, boxShadow: shadow.raised || shadow.card, padding: 10, borderLeft: "5px solid " + BUCKET_TONES[EXHALED].full }}>
@@ -314,7 +352,9 @@ export default function RedesignExhale(props) {
         <div className="rx-board" data-testid="exhale-board">
           {[0, 1, 2, 3, 4].map(function (idx) {
             var t = BUCKET_TONES[idx];
-            var items = bucketItems(b, idx, me);
+            var allItems = bucketItems(b, idx, me);
+            var bucketDone = allItems.filter(function (it) { return !!it.done; }).length;
+            var items = hideDone ? allItems.filter(function (it) { return !it.done; }) : allItems;
             var count = openCount(b, idx, me);
             var dropTarget = (movingItem && movingItem.bucketIndex !== idx) || (draggingItem && draggingItem.bucketIndex !== idx);
             var over = overIdx === idx && draggingItem && draggingItem.bucketIndex !== idx;
@@ -329,6 +369,11 @@ export default function RedesignExhale(props) {
                   <span data-testid="open-count" aria-label={count + " open"} style={{ flexShrink: 0, minWidth: 22, textAlign: "center", boxSizing: "border-box", fontSize: 12, fontWeight: 700, color: count ? "#FFFFFF" : t.ink, background: count ? t.full : "rgba(255,255,255,0.6)", borderRadius: 999, padding: "2px 8px" }}>{count}</span>
                 </div>
                 <div style={{ padding: "0 10px 12px", display: "flex", flexDirection: "column", gap: 6 }}>
+                  {bucketDone > 0 && (
+                    <div style={{ display: "flex", justifyContent: "flex-end", margin: "-6px 0 -4px" }}>
+                      <button type="button" data-testid={"clear-done-" + idx} onClick={function () { onClearDone(idx); }} style={Object.assign({}, TEXT_BTN, { color: t.ink })}>{"Clear done (" + bucketDone + ")"}</button>
+                    </div>
+                  )}
                   {movingItem && movingItem.bucketIndex !== idx && (
                     <button type="button" data-testid={"drop-" + idx} onClick={function () { onMove(movingItem.id, idx); }}
                       style={{ background: "rgba(255,255,255,0.7)", border: "2px dashed " + t.full, borderRadius: radius.sm, padding: "12px 10px", fontFamily: font.body, fontSize: 14, fontWeight: 700, color: t.ink, cursor: "pointer" }}>Drop here</button>
@@ -337,8 +382,9 @@ export default function RedesignExhale(props) {
                     <div aria-hidden="true" style={{ border: "2px dashed " + t.full, borderRadius: radius.sm, padding: "10px", textAlign: "center", fontSize: 13, fontWeight: 700, color: t.ink, background: over ? "rgba(255,255,255,0.8)" : "transparent" }}>Drop here</div>
                   )}
                   {items.length === 0 && (
-                    <div style={{ fontFamily: font.body, fontWeight: 700, fontSize: 15, color: MUTED, padding: "2px 4px" }}>
-                      {idx === EXHALED ? "Nothing here yet. Exhale a thought above." : "Clear. Nothing waiting in " + names[idx] + "."}
+                    <div data-testid={"bucket-empty-" + idx} style={{ fontFamily: font.body, fontWeight: 700, fontSize: 15, color: MUTED, padding: "2px 4px" }}>
+                      {bucketDone > 0 ? "All done here. " + (bucketDone === 1 ? "1 done item hidden." : bucketDone + " done items hidden.")
+                        : idx === EXHALED ? "Nothing here yet. Exhale a thought above." : "Clear. Nothing waiting in " + names[idx] + "."}
                     </div>
                   )}
                   {items.map(function (it) {
@@ -354,6 +400,14 @@ export default function RedesignExhale(props) {
           })}
         </div>
       </div>
+      {undo && (
+        <div role="status" aria-live="polite" data-testid="exhale-undo-toast"
+          style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: "calc(20px + env(safe-area-inset-bottom, 0px))", zIndex: 10000, maxWidth: "calc(100vw - 32px)", boxSizing: "border-box", display: "flex", alignItems: "center", gap: 6, background: NAVY, color: IVORY, borderRadius: 999, padding: "0 6px 0 18px", boxShadow: "0 8px 24px rgba(14,27,46,0.3)", fontFamily: font.body, fontSize: 15 }}>
+          <span>{undo.message}</span>
+          <span aria-hidden="true" style={{ opacity: 0.5 }}>·</span>
+          <button type="button" data-testid="exhale-undo" onClick={onUndo} style={Object.assign({}, TEXT_BTN, { color: "#E9C77B" })}>Undo</button>
+        </div>
+      )}
     </div>
   );
 }

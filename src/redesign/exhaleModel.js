@@ -171,6 +171,48 @@ export function addItem(b, text, bucketIndex, makeId, now) {
   return Object.assign({}, nb, { items: [item].concat(nb.items) });
 }
 
+// ── Clear done ───────────────────────────────────────────────────────────────
+// Checked items I can see (same visibility rule as the screen), in one bucket
+// or — idx null — every bucket. Archived and other people's private items are
+// never counted or cleared.
+export function doneItems(b, idx, myPersonId) {
+  return normalize(b).items.filter(function (it) {
+    return isVisible(it, myPersonId) && !!it.done && (idx == null || it.bucketIndex === idx);
+  });
+}
+
+// Remove those items. Returns { next, removed } where removed is
+// [{ item, index }] — index is the item's position in the stored items array,
+// so restoreItems can put each one back exactly where it was.
+export function clearDone(b, idx, myPersonId) {
+  var nb = normalize(b);
+  var ids = {};
+  doneItems(nb, idx, myPersonId).forEach(function (it) { ids[it.id] = true; });
+  var removed = [], kept = [];
+  nb.items.forEach(function (it, i) {
+    if (it && ids[it.id]) removed.push({ item: it, index: i }); else kept.push(it);
+  });
+  return { next: Object.assign({}, nb, { items: kept }), removed: removed };
+}
+
+// Undo: put cleared items back at their original positions (same bucket,
+// same order, still checked — the item objects are restored unchanged).
+// Works against the latest stored value, so edits made in between are kept;
+// an item that somehow came back already is not duplicated.
+export function restoreItems(b, removed) {
+  var nb = normalize(b);
+  var items = nb.items.slice();
+  var have = {};
+  items.forEach(function (it) { if (it && it.id) have[it.id] = true; });
+  (Array.isArray(removed) ? removed : []).filter(function (r) { return r && r.item && typeof r.index === "number"; })
+    .sort(function (x, y) { return x.index - y.index; }).forEach(function (r) {
+    if (have[r.item.id]) return;
+    items.splice(Math.min(Math.max(0, r.index), items.length), 0, r.item);
+    have[r.item.id] = true;
+  });
+  return Object.assign({}, nb, { items: items });
+}
+
 export function readBuckets(storage) {
   try { var v = JSON.parse((storage || localStorage).getItem(LS_KEY) || "null"); return normalize(v); } catch { return normalize(null); }
 }
@@ -185,6 +227,11 @@ export function writeBuckets(nb, storage) {
     if (dirty.indexOf("exhale_buckets") === -1) { dirty.push("exhale_buckets"); s.setItem("af_dirtyKeys", JSON.stringify(dirty)); }
   } catch { /* storage blocked */ }
   try { window.dispatchEvent(new CustomEvent("af-data-changed", { detail: { key: "exhale_buckets" } })); } catch { /* no window */ }
+  // exhale_buckets is a CRITICAL_IMMEDIATE_KEYS member (App.jsx): useSaved
+  // writes push it within ~500ms via "af-immediate-sync". This screen writes
+  // directly, so send the same event — otherwise its edits waited for the
+  // ~3s debounced push instead.
+  try { window.dispatchEvent(new CustomEvent("af-immediate-sync", { detail: { key: "exhale_buckets" } })); } catch { /* no window */ }
 }
 
 // Read-modify-write against the LATEST stored value, so a change made
