@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { isPersonMinor } from "../compass/compassEngine";
 import { TIDEPOOL_V2, newEventId, getStoredHouseholdId, planQuickShell } from "../tidepool/ledger.js";
 import { useTidePoolBalances, recordTidePoolEvent } from "../tidepool/useTidePool.js";
+import { displayWeek } from "../lib/mealsV2.js";
 
 var SERIF = "'Cormorant Garamond', serif";
 var SANS = "'DM Sans', sans-serif";
@@ -174,7 +175,7 @@ export default function FlowHome(props) {
   var doneCount = todayTasks.filter(function (t) { return t.done; }).length;
   var pct = todayTasks.length ? Math.round((doneCount / todayTasks.length) * 100) : 0;
 
-  var meals = rd("meals", {});
+  var meals = displayWeek("this"); // meals v2: rows when af_meals_v2 is on, else af_meals as before
   var tMeal = meals[todayName] || {};
   var dinner = tMeal.name || tMeal.dinner || tMeal.meal || null;
   var tmwMeal = meals[tomorrowName] || {};

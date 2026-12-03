@@ -67,6 +67,50 @@ import { wavesKidEnabled, patchWave as wavesKidPatch } from "./lib/wavesKid.js"
 // daily Waves routines — per-device flag af_waves_kid_v1, default OFF. Off:
 // WavesFull gets no kidMode and renders exactly as before.
 const WAVES_KID_V1 = wavesKidEnabled();
+import { mealsV2Enabled, createMealStore, readCache as mealsV2Cache, rowsToWeek, weekDiff, legacyToRows, addDays as mealsAddDays } from "./lib/mealsV2.js"
+// Meals v2 — one row per planned meal in public.meal_entries (realtime),
+// instead of the whole-week objects in the household document. Per-device
+// flag af_meals_v2, default OFF. Off: every meals path below is unchanged.
+// On (and in a household): This Week / Next Week are queries of rows; the
+// legacy af_meals / af_nextWeekMeals are left exactly as they are.
+const MEALS_V2 = mealsV2Enabled();
+var _mealStore = null;
+function getMealStore(hh) {
+  if (!hh) return null;
+  if (_mealStore && _mealStore.householdId === hh) return _mealStore;
+  if (_mealStore) _mealStore.stop();
+  _mealStore = createMealStore(hh, {
+    rpc: function(name, args) { return supabase.rpc(name, args); },
+    select: function(h, from, to) { return supabase.from("meal_entries").select("*").eq("household_id", h).gte("meal_date", from).lte("meal_date", to); },
+    subscribe: function(h, onEvent) {
+      var ch = supabase.channel("meals-" + h).on("postgres_changes", { event: "*", schema: "public", table: "meal_entries", filter: "household_id=eq." + h }, onEvent).subscribe();
+      return function() { supabase.removeChannel(ch); };
+    },
+  });
+  return _mealStore;
+}
+// The rows kept loaded: this week and next week (14 days from this Sunday).
+function mealsV2Window(sun) { return { from: sun, to: mealsAddDays(sun, 13) }; }
+function lsHouseholdId() { try { var v = JSON.parse(localStorage.getItem("af_householdId") || "null"); return v ? String(v) : null; } catch { return null; } }
+// Rows for the household, live: loads the window, subscribes to realtime,
+// reloads when the app comes back to the foreground (a new week, missed
+// events). Inert (returns no store) when the flag is off.
+function useMealRows(householdId) {
+  var store = MEALS_V2 ? getMealStore(householdId) : null;
+  var [rows, setRows] = React.useState(function() { return store ? store.rows() : []; });
+  React.useEffect(function() {
+    if (!store) return undefined;
+    setRows(store.rows());
+    var off = store.listen(setRows);
+    store.start();
+    var w = mealsV2Window(getThisSunday());
+    store.load(w.from, w.to);
+    function onVisible() { if (document.visibilityState === "visible") { var w2 = mealsV2Window(getThisSunday()); store.load(w2.from, w2.to); } }
+    document.addEventListener("visibilitychange", onVisible);
+    return function() { off(); document.removeEventListener("visibilitychange", onVisible); };
+  }, [store]);
+  return { rows: rows, store: store };
+}
 import { SCHOOL_TYPES as RD_SCHOOL_TYPES, SCHOOL_TYPES_SETTINGS as RD_SCHOOL_TYPES_SETTINGS, schoolTypeLabel, cleanSchoolLabel, lhSections, defaultSchoolType } from "./lib/schoolType.js"
 import { sysNextDue as vaultSysNextDue } from "./lib/vaultDates.js"
 import { occursOn as calOccursOn, forIdsOf as calForIdsOf, refreshPersonColors as calRefreshPersonColors, editOccurrence as calEditOccurrence, deleteOccurrence as calDeleteOccurrence, allCategories as calAllCategories, newCategory as calNewCategory } from "./lib/calEvents.js"
@@ -4524,6 +4568,9 @@ function createLocalBackup() {
   const [tasks,setTasks]                       = useSaved("tasks",[]);
   // meals — sanitized at read time; rolls over to next week's plan if the calendar week has changed
   const [meals, setMealsRaw] = useState(() => {
+    // Meals v2: the week comes from the row cache; skip the legacy rollover
+    // (it would rewrite af_meals / af_nextWeekMeals — v2 leaves them alone).
+    if (MEALS_V2 && lsHouseholdId()) return rowsToWeek(mealsV2Cache(lsHouseholdId()), getThisSunday());
     try {
       const thisSunday = getThisSunday();
       const rolled = computeMealsRollover(thisSunday);
@@ -4548,6 +4595,17 @@ function createLocalBackup() {
     } catch { return {}; }
   });
   function setMeals(next) {
+    // Meals v2: turn the change into per-meal row writes (only the meals that
+    // actually changed), applied optimistically; the row listener below
+    // updates `meals`. Nothing is written to af_meals or marked dirty.
+    if (MEALS_V2 && householdId) {
+      const store = getMealStore(householdId);
+      const sun = getThisSunday();
+      const baseV2 = rowsToWeek(store.rows(), sun);
+      const resolvedV2 = typeof next === "function" ? next(baseV2) : next;
+      store.apply(weekDiff(baseV2, resolvedV2, sun, householdId));
+      return;
+    }
     // Build on the newest copy of each day — this render's state or what's in
     // storage (a sync pull may have merged another member's day in since this
     // render) — so a write never sends back a stale week. See mergeMeals.
@@ -4587,6 +4645,7 @@ function createLocalBackup() {
   useEffect(() => {
     function onVisible() {
       if (document.visibilityState !== "visible") return;
+      if (MEALS_V2 && lsHouseholdId()) return; // v2: dates roll on their own (useMealRows reloads the window)
       const rolled = computeMealsRollover(getThisSunday());
       // setMeals(rolled) is called with a plain object, not an updater
       // function, so it never reads the meals closed over here — safe to
@@ -4598,6 +4657,31 @@ function createLocalBackup() {
     return () => document.removeEventListener("visibilitychange", onVisible);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Meals v2: `meals` (This Week) is a query of the rows, live.
+  const mealsV2 = useMealRows(MEALS_V2 ? householdId : null);
+  useEffect(() => { if (mealsV2.store) setMealsRaw(rowsToWeek(mealsV2.rows, getThisSunday())); }, [mealsV2.rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A meal that didn't save is put back; say so (friendly, no raw error).
+  useEffect(() => { if (mealsV2.store) mealsV2.store.setOnError(function(msg) { showInAppBanner("Meal not saved", msg); }); }, [mealsV2.store]);
+  // One-time backfill: this device's legacy meals -> rows. meal_add_entry
+  // does nothing for a meal that already exists, so re-running (or two
+  // devices running it) never duplicates or overwrites. Legacy keys are only
+  // read. (sql/2026-12_meal_entries.sql has the same backfill server-side.)
+  useEffect(() => {
+    if (!MEALS_V2 || !householdId) return;
+    const flagKey = "af_meals_v2_backfilled_" + householdId;
+    try { if (localStorage.getItem(flagKey)) return; } catch { return; }
+    const store = getMealStore(householdId);
+    const read = function(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
+    const wk = read("af_mealsWeekOf");
+    const anchor = (typeof wk === "string" && /^\d{4}-\d{2}-\d{2}$/.test(wk)) ? wk : getThisSunday();
+    const legacy = legacyToRows(read("af_meals"), anchor, householdId).concat(legacyToRows(read("af_nextWeekMeals"), mealsAddDays(anchor, 7), householdId));
+    store.backfill(legacy).then(function(r) {
+      if (!r.ok) return;
+      try { localStorage.setItem(flagKey, "1"); } catch { /* storage blocked */ }
+      const w = mealsV2Window(getThisSunday());
+      store.load(w.from, w.to);
+    });
+  }, [householdId]);
   const [mealCount,setMealCount]               = useSaved("mealCount",3);
   const [mealThemeEnabled,setMealThemeEnabled] = useSaved("mealThemeEnabled",false);
   const [mealThemes,setMealThemes]             = useSaved("mealThemes",DEFAULT_MEAL_THEMES);
@@ -10327,10 +10411,20 @@ Respond ONLY in valid JSON:
     useEffect(function(){ setSwapDay(null); },[mealSubTab]);
     const addIngredientToShopping = useCallback((ing)=>setShoppingItems(p=>[...p,{id:Date.now().toString(),text:ing,done:false,store:"Grocery Store",category:"grocery"}]),[]);
     const [nextWeekMeals,setNextWeekMealsRaw]=useSaved("nextWeekMeals",{});
+    // Meals v2: Next Week is a query of the rows for next week's dates
+    // (flag off: nextWeekMealsShown is the legacy nextWeekMeals, unchanged).
+    var _mealsV2Next = useMealRows(MEALS_V2 ? householdId : null);
+    var nextWeekMealsShown = _mealsV2Next.store ? rowsToWeek(_mealsV2Next.rows, mealsAddDays(getThisSunday(), 7)) : nextWeekMeals;
     // Same per-day sync merge as This Week (see setMeals / mergeMeals): build on
     // the newest copy of each day (state or storage, which a pull may have
     // merged into) and stamp the days this write changes.
     function setNextWeekMeals(next){
+      if(_mealsV2Next.store){
+        var nwSun=mealsAddDays(getThisSunday(),7);
+        var nwBase=rowsToWeek(_mealsV2Next.store.rows(),nwSun);
+        _mealsV2Next.store.apply(weekDiff(nwBase, typeof next==="function"?next(nwBase):next, nwSun, householdId));
+        return;
+      }
       setNextWeekMealsRaw(function(p){
         var stored=null; try{ stored=JSON.parse(localStorage.getItem("af_nextWeekMeals")||"null"); }catch{ /* unreadable: use state */ }
         var base=mergeMeals(p,stored);
@@ -10499,7 +10593,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
               </div>
             )}
             {MEAL_DAYS.map(function(day){
-              var m=nextWeekMeals[day]||{};
+              var m=nextWeekMealsShown[day]||{};
               var isSwapSource=swapDay===day;
               var isSwapTarget=swapDay&&swapDay!==day;
               return (
@@ -10532,7 +10626,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
             <button onClick={()=>{
               setMeals(prev=>{
                 const next={...prev};
-                Object.entries(nextWeekMeals).forEach(([day,m])=>{if(m&&Object.keys(m).length>0)next[day]={...(next[day]||{}),...m};});
+                Object.entries(nextWeekMealsShown).forEach(([day,m])=>{if(m&&Object.keys(m).length>0)next[day]={...(next[day]||{}),...m};});
                 return next;
               });
               setNextWeekMeals({});

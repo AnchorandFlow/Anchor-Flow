@@ -11,6 +11,7 @@ import VaultFull from "../redesign/VaultFull.jsx"
 import AppFooter from "../shell/AppFooter.jsx"
 import { fmtVaultDate, localYmd, sysNextDate, sysNextDue, sysStatus, sysStatusLabel, normalizeSystems, subNextRenewal, vaxStatus } from "../lib/vaultDates.js"
 import { useVaultChrome, VAULT_DESCRIPTIONS, formatTripRange, tripTiming } from "../redesign/vaultChrome.js"
+import { displayWeek } from "../lib/mealsV2.js"
 // CareerSection is defined inline below
 
 // af_redesign Vault: a drawn chevron in place of the tiny "▾" glyph, which
@@ -9652,7 +9653,7 @@ function AnchorDashboard({ onNavigate, onGoToFlowTab, calEvents }) {
   var glanceText = glance.length ? glance.slice(0,3).join("  ·  ") : "Everything's calm — nothing needs attention right now."
 
   var MEAL_DAYS_DASH = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"]
-  function readMealsDash(){ try { return JSON.parse(localStorage.getItem("af_meals")||"{}")||{} } catch(e){ return {} } }
+  function readMealsDash(){ return displayWeek("this") } // meals v2 aware; flag off = af_meals as before
   var weekMeals = readMealsDash()
   var dinnerRows = MEAL_DAYS_DASH.map(function(d){ var m=weekMeals[d]||{}; return { day:d, dinner:(m.Dinner||m.dinner||m.name||"") } })
   var plannedCount = dinnerRows.filter(function(r){ return r.dinner }).length

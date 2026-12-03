@@ -1,3 +1,4 @@
+import { mealsV2Enabled, displayWeek } from "../lib/mealsV2.js";
 // src/shell/shellKit.js
 // Shared pieces for the new shell components (redesign, phase 1).
 // Tokens lifted directly from the mockup's :root so everything matches it.
@@ -40,5 +41,8 @@ export function readHouseholdState() {
       }
     }
   } catch (e) {}
+  // Meals v2 (af_meals_v2): meals come from the meal_entries rows, not the
+  // legacy af_meals / af_nextWeekMeals keys. Flag off: nothing changes.
+  try { if (mealsV2Enabled()) { s.meals = displayWeek("this"); s.nextWeekMeals = displayWeek("next"); } } catch { /* keep legacy */ }
   return s;
 }

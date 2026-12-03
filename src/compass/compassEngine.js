@@ -18,6 +18,7 @@
 import { COMPASS_PROMPTS } from "./compassPrompts";
 import { userError } from "../lib/friendlyError.js";
 import { compassFeelingContext } from "../lib/wavesKid.js";
+import { compassMealsFrom } from "../lib/mealsV2.js";
 import { resolveResponsibleParent } from "../sync-core.js";
 
 // ── small utils ───────────────────────────────────────────────────────────────
@@ -634,7 +635,7 @@ export function buildCompassContext(state, scope, extra) {
     ctx.events_today_mine = state.myPersonId ? _todaySlim.filter(function(e) { return resolveResponsibleParent(e.responsibleParent) === state.myPersonId; }) : [];
     ctx.events_today_partner = state.myPersonId ? _todaySlim.filter(function(e) { var rp = resolveResponsibleParent(e.responsibleParent); return rp && rp !== state.myPersonId; }) : [];
     ctx.tasks_open = excludePrivateTasks(state.tasks, state.myPersonId).map(slimTask).filter(function (t) { return !t.done; }).slice(0, 25);
-    ctx.meals_this_week = asArray(state.meals).map(slimMeal).slice(0, 14);
+    ctx.meals_this_week = compassMealsFrom(state).map(slimMeal).slice(0, 14); // meals v2 aware; flag off = asArray(state.meals) as before
     ctx.shopping_open_count = asArray(state.shoppingItems).filter(function (i) { return !pick(i, ["checked", "done"], false); }).length;
     ctx.school = asArray(state.schoolData && state.schoolData.items || state.schoolData).slice(0, 10);
     ctx.recent_moments_count = asArray(state.moments).length;
@@ -653,7 +654,7 @@ export function buildCompassContext(state, scope, extra) {
     ctx.tasks_open = tasks.filter(function (t) { return !t.done; }).slice(0, 25);
     ctx.events_next_7_days = eventsInWindow(state, 0, 7);
     ctx.events_following_7_days = eventsInWindow(state, 8, 14);
-    ctx.meals_this_week = asArray(state.meals).map(slimMeal).slice(0, 14);
+    ctx.meals_this_week = compassMealsFrom(state).map(slimMeal).slice(0, 14); // meals v2 aware; flag off = asArray(state.meals) as before
     ctx.moments_logged = asArray(state.moments).slice(-8).map(function (m) {
       return { title: pick(m, ["title", "text", "note"], ""), date: pick(m, ["date", "createdAt"], null) };
     });
@@ -686,7 +687,7 @@ export function buildCompassContext(state, scope, extra) {
     // The broadest slice — capped hard so chat stays cheap and fast.
     ctx.events_next_14_days = eventsInWindow(state, 0, 14);
     ctx.tasks_open = asArray(state.tasks).map(slimTask).filter(function (t) { return !t.done; }).slice(0, 30);
-    ctx.meals_this_week = asArray(state.meals).map(slimMeal).slice(0, 14);
+    ctx.meals_this_week = compassMealsFrom(state).map(slimMeal).slice(0, 14); // meals v2 aware; flag off = asArray(state.meals) as before
     ctx.shopping_open = asArray(state.shoppingItems).filter(function (i) { return !pick(i, ["checked", "done"], false); })
       .map(function (i) { return pick(i, ["text", "name"], ""); }).slice(0, 30);
     ctx.chores = asArray(state.choreData && state.choreData.chores || state.chores).slice(0, 20);
