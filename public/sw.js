@@ -1,4 +1,4 @@
-const CACHE_VERSION = "anchor-flow-v20261126-055353-5155ea6";
+const CACHE_VERSION = "anchor-flow-v20261203-041226-e06e7c3";
 const STATIC_CACHE = CACHE_VERSION;
 
 // On install: activate immediately rather than waiting for the user to
