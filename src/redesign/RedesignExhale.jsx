@@ -18,6 +18,8 @@ import { useState, useEffect, useRef } from "react";
 import { color, gradient, radius, shadow, font, tone, page, fullBleed } from "../design/tokens.js";
 import { readBuckets, commit, bucketItems, openCount, bucketName, toggleDone, setDone, moveTo, editText, addItem, setFields, deleteItem, fields, duePresets, dueLabel, isOverdue, doneItems, clearDone, restoreItems, EXHALED, TOMORROW, SWIPE_PX, EVERYONE } from "./exhaleModel.js";
 import { personColor, whoOf } from "./flowData.js";
+import { useFocusTools } from "../lib/useFocusTools.js";
+import { fromLabel, addDays, dayKey } from "../lib/focusTools.js";
 
 var NAVY = color.anchorNavy;
 var MUTED = "#5B6472";
@@ -243,6 +245,13 @@ export default function RedesignExhale(props) {
   var me = props.myPersonId || null;
   var people = Array.isArray(props.people) ? props.people : [];
   var now = props.now ? props.now() : new Date();
+  // Focus tools › Gentle rollover: past-due open items leave their bucket
+  // and sit under "Rolled to today" in sand, never red. Off = unchanged.
+  var gentle = useFocusTools().flags.gentleRollover;
+  var rolled = !gentle ? [] : [0, 1, 2, 3, 4].reduce(function (acc, idx) {
+    return acc.concat(bucketItems(b, idx, me).filter(function (it) { return !it.done && isOverdue(fields(it).dueDate, now); }));
+  }, []);
+  var rolledIds = rolled.map(function (it) { return it.id; });
 
   useEffect(function () {
     function refresh() { setB(readBuckets()); }
@@ -349,13 +358,36 @@ export default function RedesignExhale(props) {
           </div>
         )}
 
+        {rolled.length > 0 && (
+          <section data-testid="rolled-today" aria-label="Rolled to today"
+            style={{ background: "#F6EEDF", border: "1px solid #E8DCC4", borderRadius: radius.lg, padding: "12px 12px 8px 14px" }}>
+            <h2 style={{ margin: "0 0 6px", fontFamily: font.heading, fontSize: 21, fontWeight: 700, color: "#5E4526" }}>Rolled to today</h2>
+            {rolled.map(function (it, i) {
+              return (
+                <div key={it.id} data-testid={"rolled-" + it.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0", borderTop: i ? "1px solid #E8DCC4" : "none" }}>
+                  <button type="button" aria-label={"Mark done: " + (it.text || "item")} onClick={function () { onToggle(it.id); }}
+                    style={{ flexShrink: 0, width: 44, height: 44, border: "none", background: "transparent", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
+                    <span aria-hidden="true" style={{ width: 22, height: 22, borderRadius: "50%", border: "2px solid #8C6D45", background: "#fff" }} />
+                  </button>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontFamily: font.body, fontSize: 16, color: NAVY, overflowWrap: "anywhere" }}>{it.text || "Untitled"}</div>
+                    <div data-testid="rolled-from" style={{ fontSize: 13, color: "#8C6D45" }}>{fromLabel(fields(it).dueDate, now)}</div>
+                  </div>
+                  <button type="button" data-testid={"rolled-tomorrow-" + it.id} onClick={function () { onFields(it.id, { dueDate: addDays(dayKey(now), 1) }); }}
+                    style={{ flexShrink: 0, minHeight: 44, padding: "0 14px", borderRadius: 22, border: "1.5px solid #8C6D45", background: "transparent", color: "#5E4526", fontFamily: font.body, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>Tomorrow</button>
+                </div>
+              );
+            })}
+          </section>
+        )}
+
         <div className="rx-board" data-testid="exhale-board">
           {[0, 1, 2, 3, 4].map(function (idx) {
             var t = BUCKET_TONES[idx];
-            var allItems = bucketItems(b, idx, me);
+            var allItems = bucketItems(b, idx, me).filter(function (it) { return rolledIds.indexOf(it.id) === -1; });
             var bucketDone = allItems.filter(function (it) { return !!it.done; }).length;
             var items = hideDone ? allItems.filter(function (it) { return !it.done; }) : allItems;
-            var count = openCount(b, idx, me);
+            var count = openCount(b, idx, me) - rolled.filter(function (it) { return it.bucketIndex === idx; }).length;
             var dropTarget = (movingItem && movingItem.bucketIndex !== idx) || (draggingItem && draggingItem.bucketIndex !== idx);
             var over = overIdx === idx && draggingItem && draggingItem.bucketIndex !== idx;
             return (

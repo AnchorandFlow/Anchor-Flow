@@ -14,6 +14,10 @@ import { personIdOf } from "./exhaleModel.js";
 import { isAnchoredToday } from "../lib/sunsetLog.js";
 import { AnchoredCheck } from "../shell/SunsetClose.jsx";
 import { SectionGlyph } from "../shell/TopNav.jsx";
+import { useFocusTools } from "../lib/useFocusTools.js";
+import { currentPersonKey, dayKey, readFocusDay, saveFocusDay, nextStepQueue, deferItem, markDoneToday, lowEnergyPick, readPinnedIds } from "../lib/focusTools.js";
+import { commit, setDone } from "./exhaleModel.js";
+import { LowEnergyCard, NextStepCard } from "./FocusToday.jsx";
 
 var IVORY = gradient.sunset.text;
 var NAVY = color.anchorNavy;
@@ -201,6 +205,36 @@ export default function RedesignHome(props) {
   }
 
   var t = m.today, f = m.flow, a = m.anchor, r = m.ripples;
+
+  // ── Focus tools (per person; every tool off = Today exactly as before) ──
+  var ft = useFocusTools().flags;
+  var fKey = currentPersonKey();
+  var fDate = dayKey(props.now ? props.now() : new Date());
+  var fDay = readFocusDay(fKey, fDate);          // new date → fresh (midnight reset)
+  var lowOn = ft.lowEnergy && fDay.lowEnergy;
+  if (lowOn) {
+    // Three things, in Today's own order: pinned essentials, else the first three.
+    var todayAll = t.events.map(function (ev, i) { return { kind: "ev", id: ev.id || "ev" + i, v: ev }; })
+      .concat(t.exhale.map(function (it) { return { kind: "ex", id: it.id, v: it }; }))
+      .concat(t.dinner ? [{ kind: "dinner", id: "dinner", v: t.dinner }] : []);
+    var three = lowEnergyPick(todayAll, readPinnedIds());
+    t = {
+      events: three.filter(function (x) { return x.kind === "ev"; }).map(function (x) { return x.v; }),
+      exhale: three.filter(function (x) { return x.kind === "ex"; }).map(function (x) { return x.v; }),
+      dinner: three.some(function (x) { return x.kind === "dinner"; }) ? t.dinner : "",
+    };
+  }
+  var stepQueue = ft.nextStep ? nextStepQueue(t.exhale, fDay) : [];
+  function stepDone(it) {
+    commit(function (b) { return setDone(b, it.id, true); });
+    saveFocusDay(fKey, fDate, markDoneToday(readFocusDay(fKey, fDate), it.id));
+    setStores(readStores());
+  }
+  function stepNotNow(it) { saveFocusDay(fKey, fDate, deferItem(readFocusDay(fKey, fDate), it.id)); }
+  function stepWhy(it) {
+    var who = whoOf(personIdOf(it), props.people);
+    return (it.due ? "Due today" : "On your Today list") + (who && who.label ? " · for " + who.label : "") + ". Just this one, then the next.";
+  }
   var todayCount = t.events.length + t.exhale.length + (t.dinner ? 1 : 0);
 
   return (
@@ -217,6 +251,14 @@ export default function RedesignHome(props) {
             <div style={{ fontSize: 15, color: MUTED, marginTop: 3 }}>{m.dateLabel + " · " + m.mode}</div>
           </div>
         </header>
+
+        {ft.lowEnergy && (
+          <LowEnergyCard on={lowOn} onToggle={function () { saveFocusDay(fKey, fDate, { lowEnergy: !lowOn }); }} />
+        )}
+        {ft.nextStep && (
+          <NextStepCard queue={stepQueue} doneCount={fDay.doneIds.length} whyFor={stepWhy}
+            onDone={stepDone} onNotNow={stepNotNow} onOpen={function () { goTab("brain"); }} />
+        )}
 
         {/* Compass daily brief — the large navy card at the top of Today */}
         <style>{".af-brief-ask{outline:none}.af-brief-ask:focus-visible{outline:2px solid #DDBB70;outline-offset:2px}.af-brief-ask::placeholder{color:rgba(242,234,216,0.6)}"}</style>
@@ -263,6 +305,7 @@ export default function RedesignHome(props) {
         {/* Today */}
         <Pillar id="today" label="Today" icon={PILLARS[0].icon} open={openId === "today"} onToggle={function () { toggle("today"); }}
           summary={todayCount ? todayCount + " thing" + (todayCount === 1 ? "" : "s") + " today" : "A clear day"}>
+          {lowOn && todayCount > 0 && <div data-testid="low-energy-line" style={{ fontFamily: font.heading, fontStyle: "italic", fontSize: 18, color: NAVY, padding: "4px 2px 8px" }}>Just these three. Everything else can wait.</div>}
           {t.events.map(function (ev, i) {
             return <Item key={"ev" + (ev.id || i)} showEmojis={se} icon={ev.emoji || "📅"} title={ev.title || "Event"} meta={ev.time || null} onClick={function () { goTab("calendar"); }} />;
           })}

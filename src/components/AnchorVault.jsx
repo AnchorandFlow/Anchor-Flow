@@ -12,6 +12,8 @@ import AppFooter from "../shell/AppFooter.jsx"
 import { fmtVaultDate, localYmd, sysNextDate, sysNextDue, sysStatus, sysStatusLabel, normalizeSystems, subNextRenewal, vaxStatus } from "../lib/vaultDates.js"
 import { useVaultChrome, VAULT_DESCRIPTIONS, formatTripRange, tripTiming } from "../redesign/vaultChrome.js"
 import { displayWeek } from "../lib/mealsV2.js"
+import { useFocusTools } from "../lib/useFocusTools.js"
+import { currentPersonKey, readSnoozes, snoozeUntil, fromLabel, addDays, dayKey } from "../lib/focusTools.js"
 // CareerSection is defined inline below
 
 // af_redesign Vault: a drawn chevron in place of the tiny "▾" glyph, which
@@ -8921,6 +8923,21 @@ function RecurringRemindersSection() {
     save(reminders.map(function(r){ return r.id===id ? {...r, lastDone:today} : r }))
   }
 
+  // Focus tools › Gentle rollover (reminders only — maintenance keeps its
+  // real status). A missed reminder shows under "Rolled to today" in sand;
+  // "Tomorrow" snoozes it for this person (af_focusSnooze), since reminders
+  // have no stored due date to move.
+  var gentle = useFocusTools().flags.gentleRollover
+  var [snoozes, setSnoozes] = useState(function(){ return readSnoozes(currentPersonKey()) })
+  var todayYmd = dayKey(new Date())
+  function effDays(r) {
+    var d = daysUntilReminder(r)
+    if (!gentle || d == null || d >= 0) return d
+    var sn = snoozes[r.id]
+    if (sn && sn >= todayYmd) return Math.round((new Date(sn+"T00:00:00") - new Date(todayYmd+"T00:00:00")) / 86400000)
+    return d
+  }
+  function snoozeTomorrow(id) { setSnoozes(snoozeUntil(currentPersonKey(), id, addDays(todayYmd, 1))) }
   var activeReminders = reminders.filter(function(r){return r.active!==false})
   var sorted = activeReminders.slice().sort(function(a,b){
     var da = daysUntilReminder(a); var db = daysUntilReminder(b)
@@ -9098,9 +9115,27 @@ function RecurringRemindersSection() {
         </div>
       )}
 
+      {gentle && sorted.some(function(r){ var d=effDays(r); return d!=null&&d<0 }) && (
+        <div data-testid="reminders-rolled" style={{background:"#F6EEDF",border:"1px solid #E8DCC4",borderRadius:A.radius,padding:"10px 12px 6px",marginBottom:10}}>
+          <div style={{fontFamily:"'Playfair Display',Georgia,serif",fontSize:18,fontWeight:700,color:"#5E4526",marginBottom:4}}>Rolled to today</div>
+          {sorted.filter(function(r){ var d=effDays(r); return d!=null&&d<0 }).map(function(r,i){
+            return (
+              <div key={r.id} data-testid={"reminder-rolled-"+r.id} style={{display:"flex",alignItems:"center",gap:8,padding:"6px 0",borderTop:i?"1px solid #E8DCC4":"none"}}>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:15,fontWeight:700,color:"#1a2e3d"}}>{r.label}</div>
+                  <div style={{fontSize:12,color:"#8C6D45"}}>{fromLabel(addDays(todayYmd, effDays(r)), new Date())}</div>
+                </div>
+                <button onClick={function(){markDone(r.id)}} style={{minHeight:44,padding:"0 12px",borderRadius:22,border:"1.5px solid #8C6D45",background:"transparent",color:"#5E4526",fontSize:13,fontWeight:700,cursor:"pointer"}}>Done</button>
+                <button data-testid={"reminder-tomorrow-"+r.id} onClick={function(){snoozeTomorrow(r.id)}} style={{minHeight:44,padding:"0 12px",borderRadius:22,border:"none",background:"#8C6D45",color:"#fff",fontSize:13,fontWeight:700,cursor:"pointer"}}>Tomorrow</button>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
       {/* Reminder rows */}
-      {sorted.map(function(r){
-        var days = daysUntilReminder(r)
+      {sorted.filter(function(r){ if(!gentle) return true; var d=effDays(r); return !(d!=null&&d<0) }).map(function(r){
+        var days = effDays(r)
         var badge = nextDateLabel(days)
         var alert = days!=null&&days<=1
         var overdue = days!=null&&days<0

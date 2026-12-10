@@ -129,6 +129,8 @@ import { wantsOnboardingPreview, clearPreviewParam } from "./onboarding/preview.
 import { BILLING_V1 } from "./billing/entitlement.js"
 import useSubscription from "./billing/useSubscription.js"
 import PlusModal from "./billing/PlusModal.jsx"
+import FocusToolsMount, { openFocusTools } from "./components/FocusToolsScreen.jsx"
+import QuickCaptureFab from "./components/QuickCaptureFab.jsx"
 
 // ── F-19: in-app confirm/prompt ───────────────────────────────────────────────
 // Native window.confirm/prompt/alert are unreliable in iOS standalone PWA mode —
@@ -2344,6 +2346,9 @@ function SettingsTab({people,setPeople,familyProfile,setFamilyProfile,workSchedu
       ════════════════════════════════════ */}
       <Sec id="flow" emoji="🌊" title="Flow — Your Preferences" sub="Name, tone, and daily defaults">
         <div style={{paddingTop:"0.75rem"}}>
+          <Row label="Focus tools" sub="Optional helpers. Each person turns on their own.">
+            <button data-testid="settings-focus-tools" onClick={openFocusTools} style={btnP(T.blue,{fontSize:"0.85rem",padding:"0 1rem",minHeight:44})}>Open</button>
+          </Row>
           <Row label="What should Compass call you?" sub="Used in your morning anchor greeting">
             <div style={{display:"flex",gap:"0.4rem",alignItems:"center"}}>
               <input defaultValue={preferredName||""} onBlur={function(e){var v=e.target.value.trim();setPreferredName(v);var updated=Object.assign({},authUser,{displayName:v||authUser&&authUser.displayName});setAuthUser(updated);try{localStorage.setItem("af_authUser",JSON.stringify(updated));}catch{};}} placeholder={familyProfile&&familyProfile.parentNames?familyProfile.parentNames.split(/[&,]/)[0].trim():"e.g. Jordan"} style={{...inp({width:110,fontSize:"0.8rem",padding:"0.28rem 0.55rem"})}}/>
@@ -19591,6 +19596,9 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
           </>
         )}
 
+        {/* Focus tools — per-person; both render nothing until turned on/opened */}
+        <QuickCaptureFab/>
+        <FocusToolsMount/>
         {/* Bottom nav bar — Option C */}
         {/* ── Quick Capture FAB ── */}
         <button onClick={()=>setCaptureOpen(true)} style={{position:"fixed",bottom:"4.8rem",right:"1.1rem",width:48,height:48,borderRadius:"50%",background:T.navy,color:"#fff",border:"none",cursor:"pointer",fontSize:"1.3rem",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 4px 20px rgba(0,0,0,0.25)",zIndex:99,fontWeight:300,lineHeight:1}}>⚓</button>
