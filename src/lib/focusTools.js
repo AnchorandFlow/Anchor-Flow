@@ -21,7 +21,7 @@ export var FOCUS_TOOLS = [
   { id: "lowEnergy", label: "Low-energy day", desc: "A switch on Today that trims the day to three things.", phase: 1 },
   { id: "gentleRollover", label: "Gentle rollover", desc: "Missed items roll to today in soft colors, never red.", phase: 1 },
   { id: "quickCapture", label: "Quick capture", desc: "A + button on every screen to drop a thought into Exhale.", phase: 1 },
-  { id: "focusTimer", label: "Focus timer", desc: "A gentle timer for one task at a time.", phase: 2 },
+  { id: "focusTimer", label: "Focus timer", desc: "Timed school blocks for each child in Lighthouse, with brain breaks.", phase: 1 },
   { id: "routinePlayer", label: "Routine player", desc: "Walk through a routine one step at a time.", phase: 2 },
   { id: "breakItDown", label: "Break it down", desc: "Split a big task into small first steps.", phase: 2 },
   { id: "repeatReminders", label: "Repeat reminders", desc: "A gentle nudge again if something is still waiting.", phase: 3 },

@@ -13,6 +13,7 @@
 
 import { mergeSafeHarbor } from "./shell/safe-harbor-migrate.js";
 import { mergeSunsetLog } from "./lib/sunsetLog.js";
+import { mergeFocusMinutes } from "./lib/focusBlock.js";
 
 // ── Meal day order ─────────────────────────────────────────────────────────────
 // App.jsx line 514 (module scope). Three definitions exist in App.jsx; this is the
@@ -134,6 +135,15 @@ export const SYNC_KEYS = [
   // the defensive pass-through. Writer: saveWall (src/lib/badges.js) marks
   // dirty and dispatches af-data-changed.
   "kid_badges",
+  // Focus block minutes (Lighthouse, Focus tools › focusTimer): minutes a
+  // child actually spent per subject — { [kidId]: { [entryId]: { date,
+  // subject, mins, at } } }. Entries are written once and never edited, so
+  // the receive side merges by entry id (applyHouseholdKey →
+  // mergeFocusMinutes) and two devices logging at once both keep theirs.
+  // Writer: logMinutes (src/lib/focusBlock.js) marks dirty and dispatches
+  // af-data-changed + af-immediate-sync. The running timer stays
+  // device-local (af_focus_block_run) and is NOT listed here.
+  "lh_focus_minutes",
   // Waves kid view (flag af_waves_kid_v1): daily feelings check-in per kid —
   // { [kidKey]: { "YYYY-MM-DD": { feeling, gentle, at } } }. Synced so a
   // check-in on the kid's device reaches Compass on a parent's. Entries older
@@ -641,7 +651,7 @@ export function coveListIsShared(list) {
 // dirty-skip in the pull loops exists to protect wholesale-replace keys).
 // Without this, a dirty sunset_log skips the merge, and the next push sends
 // a log missing another member's entry for the same night.
-export var MERGE_WHILE_DIRTY = ["sunset_log", "meals", "nextWeekMeals"];
+export var MERGE_WHILE_DIRTY = ["sunset_log", "meals", "nextWeekMeals", "lh_focus_minutes"];
 
 // ── meals / nextWeekMeals: per-day merge ──────────────────────────────────────
 // (Next Week's plan has the same shape and the same rules.)
@@ -727,6 +737,12 @@ export function applyHouseholdKey(k, remoteVal) {
       } catch { /* storage blocked */ }
       try { window.dispatchEvent(new CustomEvent("af-data-changed", { detail: { key: k } })); } catch { /* no window */ }
     }
+    return;
+  }
+  if (k === "lh_focus_minutes") {
+    var localFM = null;
+    try { var rawFM = localStorage.getItem("af_lh_focus_minutes"); localFM = rawFM ? JSON.parse(rawFM) : null; } catch { /* unreadable: treat as empty */ }
+    try { localStorage.setItem("af_lh_focus_minutes", JSON.stringify(mergeFocusMinutes(localFM, remoteVal))); } catch { /* storage blocked */ }
     return;
   }
   if (k === "sunset_log") {

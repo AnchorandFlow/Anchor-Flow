@@ -131,6 +131,7 @@ import useSubscription from "./billing/useSubscription.js"
 import PlusModal from "./billing/PlusModal.jsx"
 import FocusToolsMount, { openFocusTools } from "./components/FocusToolsScreen.jsx"
 import QuickCaptureFab from "./components/QuickCaptureFab.jsx"
+import FocusBlockMount, { FocusBlockStart, FocusTimeRecords } from "./components/FocusBlock.jsx"
 
 // ── F-19: in-app confirm/prompt ───────────────────────────────────────────────
 // Native window.confirm/prompt/alert are unreliable in iOS standalone PWA mode —
@@ -2965,7 +2966,7 @@ var _DIRTY_EXCLUDE = ["authToken","authUser","refreshToken","householdId","house
 // tidepoolChildren is not a real key — TidePool's per-child chores/
 // treasures are actually stored under coveData (see TidePoolTab, ~line
 // 12114) — substituted here since that's the real backing key.
-var CRITICAL_IMMEDIATE_KEYS = ["lighthouse", "coveData", "people", "exhale_buckets", "exhale_waves", "onboardingState"];
+var CRITICAL_IMMEDIATE_KEYS = ["lighthouse", "coveData", "people", "exhale_buckets", "exhale_waves", "onboardingState", "lh_focus_minutes"];
 
 // Shared dirty-marker for bespoke writers that bypass useSaved (e.g. saveWorkDays,
 // saveCalMarkers). Respects the hydration guard and the exclude list exactly the
@@ -15852,6 +15853,10 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
             closeForm();
           }
           return (
+            <>
+            {/* Focus tools › Focus timer — renders nothing unless this person turned it on */}
+            <FocusBlockStart kidId={activeChild} kidName={childPerson ? childPerson.name : ""}
+              subjects={subjectNameList.map(function(sn){ return { subject:sn, note: dueTodayOrOverdue.filter(function(h){ return h.subj===sn; }).map(function(h){ return h.task; }).join("; ") }; })}/>
             <SectionShell tabName="plan-today" sectionName="homework" emoji="✏️" title="Homework Due Today" defaultOpen={true}>
               {lhAddMode !== "hw" && <button type="button" onClick={function(){ openAdd("hw",{ due:todayIso }); }} style={btnP(LC.seaglass,{ fontSize:"0.82rem", marginBottom:"0.85rem" })}>+ Add Homework</button>}
               {lhAddMode === "hw" && formCard(
@@ -15876,6 +15881,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
                 );
               })}
             </SectionShell>
+            </>
           );
         }
 
@@ -15897,6 +15903,9 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
         var monthlyFocus = typeof hsChild.monthly === "string" ? hsChild.monthly : "";
         return (
           <div>
+            {/* Focus tools › Focus timer — renders nothing unless this person turned it on */}
+            <FocusBlockStart kidId={activeChild} kidName={childPerson ? childPerson.name : ""}
+              subjects={subjectNameList.map(function(sn){ return { subject:sn, note: entries.filter(function(e){ return e && e.subject===sn; }).map(function(e){ return [e.title, e.notes].filter(function(x){ return x && String(x).trim(); }).join(" — "); }).filter(Boolean).join("; ") }; })}/>
             <SectionShell tabName="plan-today" sectionName="attendance" emoji="📋" title="Attendance Today" defaultOpen={true}>
               <div style={lhIn({ display:"flex", gap:"0.4rem" })}>
                 {[["present","Present"],["half","Half day"],["absent","Absent"]].map(function(o){
@@ -17185,6 +17194,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
         var recSecs = lhSections("records", childMode, function(id){ return recHas[id]; });
         return (
           <div data-testid="lh-records" data-lh-mode={childMode || ""} style={lhIn({ background:LC.cream, borderRadius:"1rem", padding:"1rem" })}>
+            <FocusTimeRecords kidId={activeChild}/>
             {recSecs.shown.map(function(id){ var C = REC[id]; return <C key={id}/>; })}
             <LhMore area="records">{recSecs.more.map(function(id){ var C = REC[id]; return <C key={id}/>; })}</LhMore>
           </div>
@@ -17192,6 +17202,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
       }
       return (
         <div style={lhIn({ background:LC.cream, borderRadius:"1rem", padding:"1rem" })}>
+          <FocusTimeRecords kidId={activeChild}/>
           {childMode === "school" ? (
             <div>
               <TeacherContactsSection/>
@@ -19599,6 +19610,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
         {/* Focus tools — per-person; both render nothing until turned on/opened */}
         <QuickCaptureFab/>
         <FocusToolsMount/>
+        <FocusBlockMount/>
         {/* Bottom nav bar — Option C */}
         {/* ── Quick Capture FAB ── */}
         <button onClick={()=>setCaptureOpen(true)} style={{position:"fixed",bottom:"4.8rem",right:"1.1rem",width:48,height:48,borderRadius:"50%",background:T.navy,color:"#fff",border:"none",cursor:"pointer",fontSize:"1.3rem",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 4px 20px rgba(0,0,0,0.25)",zIndex:99,fontWeight:300,lineHeight:1}}>⚓</button>

@@ -29,7 +29,7 @@ describe("Focus tools storage", function () {
   });
   it("coming-soon tools never turn on; Turn all on = the 4 available", function () {
     var s = mem();
-    saveFocusTools("p", { focusTimer: true, calmScreen: true }, s);
+    saveFocusTools("p", { routinePlayer: true, calmScreen: true }, s);
     expect(countOn(readFocusTools("p", s))).toBe(0);
     setAllFocusTools("p", true, s);
     expect(countOn(readFocusTools("p", s))).toBe(FOCUS_TOOLS.filter(function (t) { return t.phase === 1; }).length);
