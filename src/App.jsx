@@ -17,7 +17,7 @@ import SunsetClose from "./shell/SunsetClose";
 import FlowHome from "./shell/FlowHome";
 import RippleTab from "./components/RippleTab";
 import AnchorVault from "./components/AnchorVault";
-import { supabase } from "./lib/supabase"
+import { supabase, markJustSignedIn } from "./lib/supabase"
 import AuthScreen from "./components/AuthScreen"
 import AnchorLogo from "./components/AnchorLogo.jsx"
 import CompassIcon from "./components/CompassIcon.jsx"
@@ -25,7 +25,7 @@ import Icon from "./components/Icon.jsx"
 import ScrollTabs from "./components/ScrollTabs.jsx"
 import Section from "./components/Section.jsx"
 import { SettingsPillContext } from "./components/settingsPillContext.js"
-import { SYNC_KEYS, MEAL_DAYS, sanitizeHouseholdData, clearZombieAuthKeys, errorCode, applyHouseholdKey, MERGE_WHILE_DIRTY, mergeMeals, stampMealWeek, resolveResponsibleParent, resolveForPerson, isLighthouseDirty, coveListIsShared } from "./sync-core.js"
+import { SYNC_KEYS, MEAL_DAYS, sanitizeHouseholdData, clearZombieAuthKeys, errorCode, applyHouseholdKey, MERGE_WHILE_DIRTY, mergeMeals, stampMealWeek, mealDayKey, resolveResponsibleParent, resolveForPerson, isLighthouseDirty, coveListIsShared } from "./sync-core.js"
 import { classifyRefreshError } from "./auth/classifyRefreshError.js"
 import { BUILD_STAMP } from "./buildStamp.js"
 import { TIDEPOOL_V2, newEventId, getStoredHouseholdId, planTabChoreToggle, planSectionChoreToggle, planBonus, planClaim } from "./tidepool/ledger.js"
@@ -1395,22 +1395,31 @@ function computeMealsRollover(thisSunday) {
     })();
     if (!storedWeekOf || storedWeekOf === thisSunday) return null;
     const nextRaw = (() => { try { return JSON.parse(localStorage.getItem("af_nextWeekMeals")||"null"); } catch { return null; } })();
-    const oldMeals = (() => { try { return JSON.parse(localStorage.getItem("af_meals")||"null"); } catch { return null; } })();
-    const promoted = (nextRaw && typeof nextRaw === "object") ? nextRaw : {};
-    const unstamped = {};
+    // This device's "next week" is only this week's plan if it was saved for
+    // exactly this week (last rollover one week ago). A device away longer
+    // has an older week there — promote nothing.
+    const promoted = (nextRaw && typeof nextRaw === "object" && mealsAddDays(storedWeekOf, 7) === thisSunday) ? nextRaw : {};
+    // Dec 9 meals wipe: rollover used to stamp every promoted day "now", so a
+    // device back after a week away pushed its EMPTY next week over the real
+    // week everyone else had planned (the per-day merge keeps the newest).
+    // Now each day is tagged with its week (_wk, see mergeMeals) and keeps
+    // the time it was actually planned; an empty day carries no time at all,
+    // so it can never beat a real meal. Last week can't come back either: its
+    // copies carry an older week tag.
+    const nextSunday = mealsAddDays(thisSunday, 7);
+    const safe = {};
+    const clearedNext = {};
     MEAL_DAYS.forEach(day => {
       const m = promoted[day];
       const d = (!m || typeof m !== "object") ? {} : sanitizeMealDayFields(m);
-      delete d._at;
-      unstamped[day] = d;
+      if (mealDayKey(d) === "[]") delete d._at;
+      d._wk = thisSunday;
+      safe[day] = d;
+      clearedNext[day] = { _wk: nextSunday };
     });
-    // Stamped now, so the per-day sync merge prefers the rolled-over weeks to
-    // copies from before the rollover (which would otherwise bring last week back).
-    const now = Date.now();
-    const safe = stampMealWeek(oldMeals, unstamped, now);
     localStorage.setItem("af_meals", JSON.stringify(safe));
     localStorage.setItem("af_mealsWeekOf", JSON.stringify(thisSunday));
-    localStorage.setItem("af_nextWeekMeals", JSON.stringify(stampMealWeek(nextRaw, {}, now)));
+    localStorage.setItem("af_nextWeekMeals", JSON.stringify(clearedNext));
     return safe;
   } catch { return null; }
 }
@@ -4390,13 +4399,16 @@ function createLocalBackup() {
       }
     }
 
-    // First check after 5s, then every 60s — but never if user is actively typing
+    // First check after 5s, then every 60s — but never if user is actively typing.
+    // A device that has never pulled this household checks right away (it's
+    // showing "Loading your household…" until that pull lands).
+    const firstPullPending = (function(){ try { return !localStorage.getItem("af_lastHHSync"); } catch { return false; } })();
     const initial = setTimeout(function(){
       const active = document.activeElement;
       const isTyping = active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA");
       const typedRecently = (Date.now() - lastTypedRef.current) < 15000;
       if (!isTyping && !typedRecently) checkForUpdates();
-    }, 5000);
+    }, firstPullPending ? 300 : 5000);
     const interval = setInterval(function(){
       const active = document.activeElement;
       const isTyping = active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA");
@@ -4622,13 +4634,15 @@ function createLocalBackup() {
     // Sanitize before storing — ensure no nulls
     const safe = {};
     const now = String(Date.now());
+    const wk = getThisSunday();
     MEAL_DAYS.forEach(day => {
       const m = resolved[day];
       safe[day] = (!m || typeof m !== "object") ? {} : sanitizeMealDayFields(m);
       // Stamp the days this write changed (per-day sync merge); unchanged days keep theirs.
-      const strip = function(x){ const c = x || {}; return JSON.stringify(Object.keys(c).filter(function(k){ return k !== "_at"; }).sort().map(function(k){ return [k, c[k]]; })); };
-      if (strip(safe[day]) !== strip(base[day])) safe[day]._at = now;
+      if (mealDayKey(safe[day]) !== mealDayKey(base[day])) safe[day]._at = now;
       else if (base[day] && base[day]._at) safe[day]._at = base[day]._at;
+      else delete safe[day]._at;
+      safe[day]._wk = wk; // This Week's days belong to this week (see mergeMeals)
     });
     setMealsRaw(safe);
     try { localStorage.setItem("af_meals", JSON.stringify(safe)); } catch {}
@@ -5678,7 +5692,42 @@ function createLocalBackup() {
   // isExistingHousehold() is reused verbatim from commit 3 (no second check) —
   // short-circuits before it's ever called once onboardingState.complete is true,
   // which covers the vast majority of any household's lifetime.
-  const showFirstVoyage = ONBOARDING_V1 && !onboardingState.complete && !isExistingHousehold();
+  // Sign-in fix: on a device that hasn't loaded this account's household yet
+  // (a fresh Safari after a password-reset link, a new phone), the app used to
+  // render at once with empty local data — so First Voyage opened and the
+  // account looked brand new until the household lookup + first pull
+  // finished. householdLoaded = this device knows its household AND has
+  // applied a pull from it (af_lastHHSync) or heard back from the server
+  // about it (householdSyncReady). Until then a "Loading your household…" screen
+  // shows, and onboarding can only open once the household is known to be
+  // empty. Read every render (cheap) so it follows pulls without extra state.
+  const householdLoaded = (function(){
+    if (!authToken) return true;
+    // householdSyncReady: the server answered for this household (a brand-new,
+    // empty household never gets af_lastHHSync kept — see its self-heal).
+    try { return !!localStorage.getItem("af_householdId") && (!!localStorage.getItem("af_lastHHSync") || householdSyncReady); } catch { return true; }
+  })();
+  const [householdWaitOver, setHouseholdWaitOver] = useState(false);
+  useEffect(function(){
+    if (householdLoaded) return;
+    // Offline or a slow network: never trap anyone on the loading screen.
+    var t = setTimeout(function(){ setHouseholdWaitOver(true); }, 15000);
+    return function(){ clearTimeout(t); };
+  }, [householdLoaded]);
+  const showFirstVoyage = ONBOARDING_V1 && householdLoaded && !onboardingState.complete && !isExistingHousehold();
+  // After a sign-in: once the household is loaded, greet an existing account
+  // by name. A genuinely new account gets First Voyage instead.
+  useEffect(function(){
+    if (!householdLoaded) return;
+    var flagged = false;
+    try { flagged = sessionStorage.getItem("af_justSignedIn") === "1"; } catch { /* storage blocked */ }
+    if (!flagged) return;
+    try { sessionStorage.removeItem("af_justSignedIn"); } catch { /* storage blocked */ }
+    if (!isExistingHousehold()) return;
+    var nm = myDisplayName(people, myPersonId, preferredName, authUser);
+    showInAppBanner(nm ? "Welcome back, " + nm : "Welcome back", "Your household is loaded.");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [householdLoaded]);
 
   // Shapes one wizard-payload person into the app's real people[] entry shape.
   // Shared by handleOnboardingComplete's replace path (commit 4) and its merge
@@ -10434,7 +10483,7 @@ Respond ONLY in valid JSON:
       setNextWeekMealsRaw(function(p){
         var stored=null; try{ stored=JSON.parse(localStorage.getItem("af_nextWeekMeals")||"null"); }catch{ /* unreadable: use state */ }
         var base=mergeMeals(p,stored);
-        return stampMealWeek(base, typeof next==="function"?next(base):next, Date.now());
+        return stampMealWeek(base, typeof next==="function"?next(base):next, Date.now(), mealsAddDays(getThisSunday(),7));
       });
       // nextWeekMeals isn't in HomeFlow's push watch list; ask for the normal
       // debounced push (after the setter has marked the key dirty).
@@ -19695,6 +19744,12 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
       {showSetPassword&&resetToken&&<SetPasswordModal/>
       }
       {shouldShowOnboarding&&<OnboardingWizard onComplete={()=>{setShowOnboardingWizard(false);buildDailyBriefing();}}/>}
+      {!householdLoaded&&!householdWaitOver&&(
+        <div role="status" aria-live="polite" data-testid="household-loading" style={{position:"fixed",inset:0,zIndex:1200,background:"#1a2744",color:"#faf8f4",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:"14px",fontFamily:"'Playfair Display',Georgia,serif",fontSize:"22px",padding:"24px",textAlign:"center"}}>
+          <AnchorLogo size={44} color="#c8a97a"/>
+          <div>Loading your household…</div>
+        </div>
+      )}
       {showFirstVoyage&&!fvJoining&&<FirstVoyageWizard householdId={householdId} onComplete={handleOnboardingComplete} onSkip={handleOnboardingSkip}
         redesign={REDESIGN} welcome={REDESIGN} onJoinCode={handleFirstVoyageJoinCode} initialShowEmojis={showEmojis}/>}
       {obPreview&&<FirstVoyageWizard redesign={true} welcome={true} householdId={householdId} initialShowEmojis={showEmojis}
@@ -20389,6 +20444,7 @@ export default function App() {
 
   if (!session) return <AuthScreen onAuth={(s) => {
     setSession(s)
+    markJustSignedIn()
     // Set displayName in localStorage so original app greeting works
     if (s?.user) {
       const displayName = s.user.user_metadata?.full_name || s.user.email.split("@")[0]

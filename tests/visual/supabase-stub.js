@@ -51,3 +51,8 @@ export var supabase = {
   storage: { from: function () { return builder(); } },
 };
 export default supabase;
+
+// Same helpers as src/lib/supabase.js (auth-link handling).
+export function authLinkError() { return null; }
+export function authRedirectUrl() { return "https://www.anchorandflowapp.com"; }
+export function markJustSignedIn() { try { sessionStorage.setItem("af_justSignedIn", "1"); } catch { /* storage blocked */ } }

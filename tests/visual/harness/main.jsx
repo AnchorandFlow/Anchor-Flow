@@ -141,6 +141,14 @@ sessionStorage.setItem("af_activeTab", vaultSection ? "anchor" : tabParam);
 if (vaultSection) { sessionStorage.setItem("af_showAnchor", "1"); sessionStorage.setItem("af_vaultSection", vaultSection); }
 // hhsync=1&t0=<server updated_at>: this device last synced at t0.
 if (params.get("hhsync") === "1") { if (params.get("t0")) localStorage.setItem("af_lastHHSync", params.get("t0")); sessionStorage.setItem("harness_seeded", "1"); }
+// fresh=1: a browser that has never opened this account — e.g. Safari after
+// tapping a password-reset link — signed in, but no household, no synced data,
+// no "who am I"; and just back from a sign-in link.
+if (params.get("fresh") === "1") {
+  Object.keys(localStorage).forEach(function (k) { if (k.indexOf("af_") === 0 && k !== "af_supabase_session" && k !== "af_authToken") localStorage.removeItem(k); });
+  localStorage.setItem("af_authUser", JSON.stringify({ id: AUTH_USER_ID, email: "lindsey@example.com", displayName: "Lindsey Border" }));
+  sessionStorage.setItem("af_justSignedIn", "1");
+}
 }
 
 var steps = [];

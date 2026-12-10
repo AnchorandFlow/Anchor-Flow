@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { supabase } from "../lib/supabase"
+import { supabase, authLinkError, authRedirectUrl } from "../lib/supabase"
 import { friendlyError } from "../lib/friendlyError.js"
 
 function GoogleIcon() {
@@ -14,12 +14,21 @@ function GoogleIcon() {
 }
 
 export default function AuthScreen({ onAuth }) {
-  const [mode, setMode] = useState("signup")
+  // A failed link, read once. Someone who has used the app on this device, or
+  // who is coming back from a link, starts on Sign in, not Create account.
+  const [linkError] = useState(authLinkError)
+  const [mode, setMode] = useState(function () {
+    if (linkError) return "signin"
+    try { if (localStorage.getItem("af_householdId") || localStorage.getItem("af_people")) return "signin" } catch { /* storage blocked */ }
+    return "signup"
+  })
+  const [resetSent, setResetSent] = useState(null) // email address the newest link went to
+  const [resetBusy, setResetBusy] = useState(false)
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [name, setName] = useState("")
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState(null)
+  const [error, setError] = useState(linkError)
   const [focused, setFocused] = useState(null)
 
   const inputStyle = (id) => ({
@@ -87,7 +96,24 @@ export default function AuthScreen({ onAuth }) {
         <input style={{ ...inputStyle("password"), marginBottom: "6px" }} type="password" placeholder={mode === "signup" ? "At least 8 characters" : "Your password"} value={password} onChange={e => setPassword(e.target.value)} onFocus={() => setFocused("password")} onBlur={() => setFocused(null)} onKeyDown={e => e.key === "Enter" && handleSubmit()} autoComplete={mode === "signup" ? "new-password" : "current-password"} />
         {mode === "signin" && (
           <div style={{ textAlign: "right", marginBottom: "14px" }}>
-            <button onClick={async () => { if (!email) { setError("Enter your email first."); return } await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: (typeof window !== "undefined" && window.location && window.location.origin) ? window.location.origin : "https://www.anchorandflowapp.com" }); alert("Check your email for a reset link.") }} style={{ background: "none", border: "none", color: "rgba(200,169,122,0.6)", fontSize: "12px", cursor: "pointer", fontFamily: "var(--font-sans)" }}>Forgot password?</button>
+            <button disabled={resetBusy} data-testid="auth-forgot" onClick={async () => {
+              if (!email) { setError("Enter your email first."); return }
+              // One request at a time: each new email cancels the link in the one before it.
+              if (resetBusy) return
+              setError(null); setResetBusy(true)
+              try {
+                const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: authRedirectUrl() })
+                if (err) throw err
+                setResetSent(email.trim())
+              } catch (err) {
+                setError(friendlyError(err, "signin"))
+              } finally {
+                setTimeout(function () { setResetBusy(false) }, 30000) // no second email for 30s
+              }
+            }} style={{ background: "none", border: "none", color: "rgba(200,169,122,0.6)", fontSize: "12px", cursor: "pointer", fontFamily: "var(--font-sans)", minHeight: 44, opacity: resetBusy ? 0.5 : 1 }}>{resetBusy ? (resetSent ? "Link sent" : "Sending…") : "Forgot password?"}</button>
+            {resetSent && <div role="status" data-testid="auth-reset-sent" style={{ textAlign: "left", fontSize: "13px", lineHeight: 1.5, color: "rgba(250,248,244,0.75)", fontFamily: "var(--font-sans)", marginTop: "4px" }}>
+              {"We sent a reset link to " + resetSent + ". Open the newest email from us; older reset emails stop working. The link opens in Safari: after you set your new password, open the app from your Home Screen and sign in with it there too."}
+            </div>}
           </div>
         )}
         <button onClick={handleSubmit} disabled={loading} style={{ width: "100%", padding: "13px", background: "#c8a97a", border: "none", borderRadius: "10px", fontSize: "14px", fontWeight: 600, color: "#1a2744", cursor: "pointer", fontFamily: "var(--font-sans)", marginBottom: "10px", opacity: loading ? 0.7 : 1 }}>{loading ? "Please wait..." : mode === "signup" ? "Create account" : "Sign in"}</button>

@@ -178,7 +178,8 @@ describe("App wiring", function () {
   it("setMeals builds on the newest copy of each day and stamps the days it changes", function () {
     expect(app).toContain("const base = mergeMeals(meals, stored);");
     expect(app).toContain("const resolved = typeof next === \"function\" ? next(base) : next;");
-    expect(app).toContain("if (strip(safe[day]) !== strip(base[day])) safe[day]._at = now;");
+    expect(app).toContain("if (mealDayKey(safe[day]) !== mealDayKey(base[day])) safe[day]._at = now;");
+    expect(app).toContain("safe[day]._wk = wk;");
     expect(MERGE_WHILE_DIRTY).toContain("meals");
   });
   it("a push carrying meals never uses the 'pushed recently' shortcut over another device's write; leftover dirty meals push after a reload", function () {
@@ -186,17 +187,63 @@ describe("App wiring", function () {
     expect(app).toContain('await pullLatestHouseholdData("merge-before-push");');
     expect(app).toContain("if (d.some(function(k){ return MERGE_WHILE_DIRTY.indexOf(k) !== -1; })) debouncedSync();");
   });
-  it("Next Week: the same merge on write, controlled fields, and a rollover stamped so last week can't come back", function () {
+  it("Next Week: the same merge on write, controlled fields, and a rollover tagged by week so last week can't come back", function () {
     expect(app).toContain("const [nextWeekMeals,setNextWeekMealsRaw]=useSaved(\"nextWeekMeals\",{});");
-    expect(app).toContain("return stampMealWeek(base, typeof next===\"function\"?next(base):next, Date.now());");
+    expect(app).toContain("return stampMealWeek(base, typeof next===\"function\"?next(base):next, Date.now(), mealsAddDays(getThisSunday(),7));");
     expect(app).toContain('value={m[meal]||""} onChange={function(e){var v=e.target.value;setNextWeekMeals(');
     expect(app).toContain('window.dispatchEvent(new CustomEvent("af-data-changed",{detail:{key:"nextWeekMeals"}}));');
-    expect(app).toContain("const safe = stampMealWeek(oldMeals, unstamped, now);");
-    expect(app).toContain('localStorage.setItem("af_nextWeekMeals", JSON.stringify(stampMealWeek(nextRaw, {}, now)));');
+    // Rollover tags weeks instead of stamping "now" (the Dec 9 wipe) — see "week tags (_wk)".
+    expect(app).toContain("clearedNext[day] = { _wk: nextSunday };");
+    expect(app).toContain('localStorage.setItem("af_nextWeekMeals", JSON.stringify(clearedNext));');
   });
   it("the meal editor's fields are controlled, so Save sees what was typed without a blur", function () {
     expect(app).toContain('<input key={m+"_"+editDay} value={editMeal[m]||""} onChange={e=>{var v=e.target.value;setEditMeal(p=>({...p,[m]:v}));}}');
     expect(app).toContain('<textarea value={editMeal.notes||""} onChange={e=>{var v=e.target.value;setEditMeal(p=>({...p,notes:v}));}}');
     expect(app).not.toContain("defaultValue={editMeal[m]");
+  });
+});
+
+// Dec 9, 2026 wipe: a device back after a week away promoted its empty "next
+// week" into This Week stamped "now"; the per-day merge kept those empty days.
+// Days now carry _wk (the Sunday of the week they belong to).
+describe("week tags (_wk)", function () {
+  var THIS = "2026-12-06", LAST = "2026-11-29";
+  it("an empty rolled-over day (no time) never beats a planned meal of the same week", function () {
+    var planned = { Tuesday: { dinner: "Tacos", _at: "100", _wk: THIS } };
+    var rolledEmpty = { Tuesday: { _wk: THIS } };
+    expect(mergeMeals(rolledEmpty, planned).Tuesday.dinner).toBe("Tacos");
+    expect(mergeMeals(planned, rolledEmpty).Tuesday.dinner).toBe("Tacos");
+    expect(mealsAhead(rolledEmpty, planned)).toBe(false);
+  });
+  it("an empty rolled-over day doesn't beat older untagged data (older app version)", function () {
+    var oldStyle = { Tuesday: { dinner: "Tacos", _at: "100" } };
+    expect(mergeMeals({ Tuesday: { _wk: THIS } }, oldStyle).Tuesday.dinner).toBe("Tacos");
+  });
+  it("last week's copy never comes back over this week's, however recent its time", function () {
+    var stale = { Monday: { dinner: "Old lasagna", _at: "999999", _wk: LAST } };
+    var current = { Monday: { dinner: "Chicken soup", _at: "5", _wk: THIS } };
+    expect(mergeMeals(stale, current).Monday.dinner).toBe("Chicken soup");
+    expect(mergeMeals(current, stale).Monday.dinner).toBe("Chicken soup");
+    expect(mealsAhead(stale, current)).toBe(false);
+  });
+  it("same week: newer edit wins, as before", function () {
+    var a = { Friday: { dinner: "Pizza", _at: "10", _wk: THIS } }, b = { Friday: { dinner: "Soup", _at: "20", _wk: THIS } };
+    expect(mergeMeals(a, b).Friday.dinner).toBe("Soup");
+    expect(mealsAhead(b, a)).toBe(true);
+  });
+  it("stampMealWeek tags every day with the week; the tag alone isn't a change", function () {
+    var base = { Monday: { dinner: "Soup", _at: "1" } };
+    var out = stampMealWeek(base, { Monday: { dinner: "Soup" }, Tuesday: { dinner: "Tacos" } }, 50, THIS);
+    expect(out.Monday).toEqual({ dinner: "Soup", _at: "1", _wk: THIS });
+    expect(out.Tuesday).toEqual({ dinner: "Tacos", _at: "50", _wk: THIS });
+    expect(out.Sunday).toEqual({ _wk: THIS });
+  });
+  it("rollover no longer stamps promoted days 'now'", function () {
+    var app = fs.readFileSync("src/App.jsx", "utf8");
+    var i = app.indexOf("function computeMealsRollover");
+    var body = app.slice(i, app.indexOf("\n}\n", i));
+    expect(body).not.toContain("stampMealWeek(");
+    expect(body).toContain("mealsAddDays(storedWeekOf, 7) === thisSunday");
+    expect(body).toContain("d._wk = thisSunday");
   });
 });

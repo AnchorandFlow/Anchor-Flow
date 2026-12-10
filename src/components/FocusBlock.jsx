@@ -15,7 +15,7 @@ import {
   DEFAULT_SUBJECT_MINS, BREAK_MINS, RUN_EVENT, MINUTES_KEY,
 } from "../lib/focusBlock.js";
 import { audioReady, chime } from "../lib/rhythmSound.js";
-import { createScreenWake } from "../lib/rhythmWake.js";
+import { focusKeepAwake } from "../lib/keepAwake.js";
 
 var NAVY = "#1B2B44", BG = "#EEF3F2", TEAL = "#2F7E76", GOLD = "#C8A253", GOLD_BG = "#F6EBCF", MUTED = "#4F5D6E", CREAM = "#FBF7EF";
 var PLAYFAIR = "'Playfair Display', Georgia, serif";
@@ -34,7 +34,7 @@ export function FocusBlockStart(props) {
   var running = !!loadRun(props.kidId);
   return (
     <button type="button" data-testid="focus-block-start"
-      onClick={function () { try { window.dispatchEvent(new CustomEvent(SETUP_EVENT, { detail: { kidId: props.kidId, kidName: props.kidName, subjects: props.subjects || [] } })); } catch { /* no window */ } }}
+      onClick={function () { if (running) focusKeepAwake().start(); try { window.dispatchEvent(new CustomEvent(SETUP_EVENT, { detail: { kidId: props.kidId, kidName: props.kidName, subjects: props.subjects || [] } })); } catch { /* no window */ } }}
       style={Object.assign({}, btn, { width: "100%", border: "none", background: TEAL, color: "#fff", marginBottom: "0.75rem", fontSize: 17 })}>
       {running ? "Resume focus block" : "Start focus block"}
     </button>
@@ -141,7 +141,7 @@ function Setup(props) {
         <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
           <button type="button" onClick={props.onClose} style={Object.assign({}, btn, { flex: 1, border: "1.5px solid " + NAVY, background: "transparent", color: NAVY })}>Cancel</button>
           <button type="button" data-testid="fb-go" disabled={count === 0}
-            onClick={function () { audioReady(); props.onStart(buildSteps(rows.map(function (r) { return Object.assign({}, r, { mins: clampMins(r.mins) }); }), breaks)); }}
+            onClick={function () { audioReady(); focusKeepAwake().start(); props.onStart(buildSteps(rows.map(function (r) { return Object.assign({}, r, { mins: clampMins(r.mins) }); }), breaks)); }}
             style={Object.assign({}, btn, { flex: 2, border: "none", background: count ? TEAL : "#9DBFBA", color: "#fff", cursor: count ? "pointer" : "default" })}>Start</button>
         </div>
       </div>
@@ -192,10 +192,13 @@ function Timer(props) {
     }
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Keep the screen awake while the timer is open.
+  // Keep the screen awake while the timer is open: Wake Lock, plus the
+  // muted inline video on iPhone/iPad (src/lib/keepAwake.js). Started by the
+  // Start / Resume tap; started again here (reopened app) and on any tap in
+  // the timer, in case iOS wanted a gesture; stopped when the timer closes.
   useEffect(function () {
-    try { wakeRef.current = createScreenWake(); wakeRef.current.want(true); } catch { wakeRef.current = null; }
-    return function () { try { if (wakeRef.current) { wakeRef.current.want(false); if (wakeRef.current.dispose) wakeRef.current.dispose(); } } catch { /* ignore */ } };
+    try { wakeRef.current = focusKeepAwake(); wakeRef.current.start(); } catch { wakeRef.current = null; }
+    return function () { try { if (wakeRef.current) wakeRef.current.stop(); } catch { /* ignore */ } };
   }, []);
 
   if (!run) return null;
@@ -218,7 +221,8 @@ function Timer(props) {
   var wrap = { maxWidth: 520, margin: "0 auto", padding: "calc(12px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px))", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 14 };
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="fb-title" data-testid="focus-block-timer" style={screen}>
+    <div role="dialog" aria-modal="true" aria-labelledby="fb-title" data-testid="focus-block-timer" style={screen}
+      onPointerDown={function () { try { if (wakeRef.current && !wakeRef.current.playing()) wakeRef.current.start(); } catch { /* ignore */ } }}>
       <div style={wrap}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <h1 id="fb-title" style={{ flex: 1, minWidth: 0, margin: 0, fontFamily: PLAYFAIR, fontSize: 26, fontWeight: 700, lineHeight: 1.2 }}>{firstName(run.kidName) + "'s school time"}</h1>

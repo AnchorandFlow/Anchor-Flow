@@ -667,6 +667,24 @@ export function mealDayAt(m) {
   var n = m && m._at != null ? Number(m._at) : 0;
   return isFinite(n) ? n : 0;
 }
+// Week tag: each day also carries _wk, the Sunday ("YYYY-MM-DD") of the week
+// it belongs to. Without it, a device opened after a week or more away
+// promoted its own (empty) "next week" into This Week, stamped every day
+// "now", and the merge then preferred those empty days everywhere — the
+// Dec 9 meals wipe. Rules: when both copies carry a week tag and the tags
+// differ, the later week wins (a stale week never comes back); otherwise the
+// newer _at wins, as before. A copy without a tag (older data / an older app
+// version) falls back to _at, so nothing already saved changes meaning.
+export function mealDayWeek(m) {
+  var w = m && typeof m._wk === "string" ? m._wk : "";
+  return /^\d{4}-\d{2}-\d{2}$/.test(w) ? w : "";
+}
+// true when day `a` should be kept over day `b`.
+function mealDayBeats(a, b) {
+  var wa = mealDayWeek(a), wb = mealDayWeek(b);
+  if (wa && wb && wa !== wb) return wa > wb;
+  return mealDayAt(a) > mealDayAt(b);
+}
 export function mergeMeals(local, remote) {
   var l = local && typeof local === "object" ? local : {};
   var r = remote && typeof remote === "object" ? remote : {};
@@ -675,17 +693,18 @@ export function mergeMeals(local, remote) {
     var ld = l[day], rd = r[day];
     if (!rd || typeof rd !== "object") { out[day] = ld && typeof ld === "object" ? ld : {}; return; }
     if (!ld || typeof ld !== "object") { out[day] = rd; return; }
-    out[day] = mealDayAt(ld) > mealDayAt(rd) ? ld : rd;
+    out[day] = mealDayBeats(ld, rd) ? ld : rd;
   });
   return out;
 }
-// A week after a write: every day that differs from `base` (ignoring _at) is
-// stamped `now`; unchanged days keep base's stamp.
-function mealDayKey(x) {
+// A week after a write: every day that differs from `base` (ignoring _at and
+// _wk) is stamped `now`; unchanged days keep base's stamp. With `wk`, every
+// day is tagged as belonging to that week (see mealDayWeek).
+export function mealDayKey(x) {
   var c = x && typeof x === "object" ? x : {};
-  return JSON.stringify(Object.keys(c).filter(function (k) { return k !== "_at"; }).sort().map(function (k) { return [k, c[k]]; }));
+  return JSON.stringify(Object.keys(c).filter(function (k) { return k !== "_at" && k !== "_wk"; }).sort().map(function (k) { return [k, c[k]]; }));
 }
-export function stampMealWeek(base, next, now) {
+export function stampMealWeek(base, next, now, wk) {
   var b = base && typeof base === "object" ? base : {};
   var n = next && typeof next === "object" ? next : {};
   var out = {};
@@ -694,6 +713,7 @@ export function stampMealWeek(base, next, now) {
     if (mealDayKey(d) !== mealDayKey(b[day])) d._at = String(now);
     else if (b[day] && b[day]._at) d._at = b[day]._at;
     else delete d._at;
+    if (wk) d._wk = wk;
     out[day] = d;
   });
   return out;
@@ -701,7 +721,7 @@ export function stampMealWeek(base, next, now) {
 // Does local hold a day newer than remote (so local must still be pushed)?
 export function mealsAhead(local, remote) {
   var l = local || {}, r = remote || {};
-  return MEAL_DAYS.some(function (day) { return mealDayAt(l[day]) > mealDayAt(r[day]); });
+  return MEAL_DAYS.some(function (day) { return !!(l[day] && typeof l[day] === "object") && mealDayBeats(l[day], r[day]); });
 }
 
 // ── applyHouseholdKey ─────────────────────────────────────────────────────────
