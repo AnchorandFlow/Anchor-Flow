@@ -131,6 +131,7 @@ import useSubscription from "./billing/useSubscription.js"
 import PlusModal from "./billing/PlusModal.jsx"
 import FocusToolsMount, { openFocusTools } from "./components/FocusToolsScreen.jsx"
 import QuickCaptureFab from "./components/QuickCaptureFab.jsx"
+import { saveHouseholdExport } from "./lib/householdExport.js"
 import FocusBlockMount, { FocusBlockStart, FocusTimeRecords } from "./components/FocusBlock.jsx"
 
 // ── F-19: in-app confirm/prompt ───────────────────────────────────────────────
@@ -2327,7 +2328,7 @@ function SettingsTab({people,setPeople,familyProfile,setFamilyProfile,workSchedu
     {id:"appearance",label:"Appearance & Notifications",emoji:"🎨"},{id:"sync",label:"Sign In & Sync",emoji:"🔐"},
   ].concat(_rdAiFacts.length>0?[{id:"aimemory",label:"What Compass Knows",emoji:"🧠"}]:[])
    .concat(redesignState.eligible?[{id:"designpreview",label:"Design preview",emoji:"🧪"}]:[])
-   .concat([{id:"feedback",label:"Feedback",emoji:"💬"}]);
+   .concat([{id:"data",label:"Data",emoji:"💾"},{id:"feedback",label:"Feedback",emoji:"💬"}]);
   var _rdStActive = _rdStTabs.some(function(t){ return t.id===rdStPill; }) ? rdStPill : "family";
   var _stBody = (
     <>
@@ -2814,6 +2815,14 @@ function SettingsTab({people,setPeople,familyProfile,setFamilyProfile,workSchedu
           )}
         </div>
       </Sec>}
+
+      <Sec id="data" emoji="💾" title="Data" sub="Your own copy of everything in your household">
+        <div style={{paddingTop:"0.75rem"}}>
+          <Row label="Download my household data" sub="Saves a dated file (JSON) with everything your household keeps in Anchor & Flow. Nothing is changed or sent anywhere.">
+            <button data-testid="settings-download-data" onClick={function(){ saveHouseholdExport().catch(function(){}); }} style={btnP(T.blue,{fontSize:"0.85rem",padding:"0 1rem",minHeight:44})}>Download</button>
+          </Row>
+        </div>
+      </Sec>
 
       <Sec id="feedback" emoji="💬" title="Feedback" sub="Tell us what's working — or what isn't">
         <div style={{paddingTop:"0.75rem"}}>
