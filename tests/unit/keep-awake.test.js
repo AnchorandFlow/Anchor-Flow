@@ -81,7 +81,8 @@ describe("keep the screen awake", function () {
 
   it("the focus timer starts it on the Start / Resume tap and stops it on close", function () {
     var src = fs.readFileSync("src/components/FocusBlock.jsx", "utf8");
-    expect(src).toContain("audioReady(); focusKeepAwake().start(); props.onStart(");
+    expect(src).toContain("audioReady(); focusKeepAwake().start();\n");
+    expect(src).toContain("props.onStart(buildSteps(chosen, breaks));");
     expect(src).toContain("if (running) focusKeepAwake().start();");
     expect(src).toContain("if (wakeRef.current) wakeRef.current.stop();");
   });

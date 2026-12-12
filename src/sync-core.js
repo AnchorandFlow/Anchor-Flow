@@ -13,7 +13,7 @@
 
 import { mergeSafeHarbor } from "./shell/safe-harbor-migrate.js";
 import { mergeSunsetLog } from "./lib/sunsetLog.js";
-import { mergeFocusMinutes } from "./lib/focusBlock.js";
+import { mergeFocusMinutes, mergeFocusPrefs } from "./lib/focusBlock.js";
 
 // ── Meal day order ─────────────────────────────────────────────────────────────
 // App.jsx line 514 (module scope). Three definitions exist in App.jsx; this is the
@@ -144,6 +144,13 @@ export const SYNC_KEYS = [
   // af-data-changed + af-immediate-sync. The running timer stays
   // device-local (af_focus_block_run) and is NOT listed here.
   "lh_focus_minutes",
+  // Focus block setup remembered per child (Lighthouse, focusTimer): last
+  // minutes per subject, which subjects were off, and the brain-break
+  // switch — { [kidId]: { subjects: { [name]: { mins, on } }, breaks,
+  // updatedAt } }. Receive side merges per child, newest updatedAt wins
+  // (mergeFocusPrefs). Writer: savePrefs (src/lib/focusBlock.js) marks dirty
+  // and dispatches af-data-changed + af-immediate-sync.
+  "lh_focus_prefs",
   // Waves kid view (flag af_waves_kid_v1): daily feelings check-in per kid —
   // { [kidKey]: { "YYYY-MM-DD": { feeling, gentle, at } } }. Synced so a
   // check-in on the kid's device reaches Compass on a parent's. Entries older
@@ -651,7 +658,7 @@ export function coveListIsShared(list) {
 // dirty-skip in the pull loops exists to protect wholesale-replace keys).
 // Without this, a dirty sunset_log skips the merge, and the next push sends
 // a log missing another member's entry for the same night.
-export var MERGE_WHILE_DIRTY = ["sunset_log", "meals", "nextWeekMeals", "lh_focus_minutes"];
+export var MERGE_WHILE_DIRTY = ["sunset_log", "meals", "nextWeekMeals", "lh_focus_minutes", "lh_focus_prefs"];
 
 // ── meals / nextWeekMeals: per-day merge ──────────────────────────────────────
 // (Next Week's plan has the same shape and the same rules.)
@@ -757,6 +764,12 @@ export function applyHouseholdKey(k, remoteVal) {
       } catch { /* storage blocked */ }
       try { window.dispatchEvent(new CustomEvent("af-data-changed", { detail: { key: k } })); } catch { /* no window */ }
     }
+    return;
+  }
+  if (k === "lh_focus_prefs") {
+    var localFP = null;
+    try { var rawFP = localStorage.getItem("af_lh_focus_prefs"); localFP = rawFP ? JSON.parse(rawFP) : null; } catch { /* unreadable: treat as empty */ }
+    try { localStorage.setItem("af_lh_focus_prefs", JSON.stringify(mergeFocusPrefs(localFP, remoteVal))); } catch { /* storage blocked */ }
     return;
   }
   if (k === "lh_focus_minutes") {

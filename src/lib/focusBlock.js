@@ -209,3 +209,67 @@ export function fmtClock(ms) {
   var s = Math.max(0, Math.ceil(ms / 1000));
   return pad(Math.floor(s / 60)) + ":" + pad(s % 60);
 }
+
+// ── remembered setup per child (synced) ──────────────────────────────────────
+// af_lh_focus_prefs  SYNCED (SYNC_KEYS "lh_focus_prefs"), pushed immediately
+// (CRITICAL_IMMEDIATE_KEYS). The choices from the last "Start" for each child,
+// so the next day's setup opens with them:
+//   { [kidId]: { subjects: { [subject]: { mins, on } }, breaks, updatedAt } }
+// Keyed by subject name (the setup lists subjects by name). Pulls merge per
+// child, newest updatedAt wins (mergeFocusPrefs), so two phones setting up
+// different children never overwrite each other.
+export var PREFS_KEY = "lh_focus_prefs";
+var PREFS_LS = "af_" + PREFS_KEY;
+
+function cleanPrefs(p) {
+  if (!isObj(p)) return null;
+  var subs = {};
+  if (isObj(p.subjects)) Object.keys(p.subjects).forEach(function (name) {
+    var v = p.subjects[name];
+    if (!isObj(v) || !String(name).trim()) return;
+    subs[name] = { mins: clampMins(v.mins), on: v.on !== false };
+  });
+  return { subjects: subs, breaks: p.breaks !== false, updatedAt: Number(p.updatedAt) || 0 };
+}
+export function loadPrefs(storage) { var v = readJson(storage, PREFS_LS, {}); return isObj(v) ? v : {}; }
+export function prefsFor(kidId, storage) { return cleanPrefs(loadPrefs(storage)[kidId]); }
+
+// rows: [{ subject, mins, on }] as chosen in the setup; breaks: boolean.
+export function savePrefs(kidId, rows, breaks, deps) {
+  var d = deps || {};
+  if (!kidId) return null;
+  var all = Object.assign({}, loadPrefs(d.storage));
+  var prev = cleanPrefs(all[kidId]) || { subjects: {} };
+  var subs = Object.assign({}, prev.subjects); // keep choices for subjects not shown today
+  (Array.isArray(rows) ? rows : []).forEach(function (r) {
+    var name = String((r && r.subject) || "").trim();
+    if (name) subs[name] = { mins: clampMins(r.mins), on: r.on !== false };
+  });
+  all[kidId] = { subjects: subs, breaks: breaks !== false, updatedAt: d.now || Date.now() };
+  writeJson(d.storage, PREFS_LS, all);
+  (d.markDirty || function (k) { defaultMarkDirty(k, d.storage); })(PREFS_KEY);
+  (d.dispatch || defaultDispatch)(PREFS_KEY);
+  return all[kidId];
+}
+
+// The setup's starting rows: the child's subjects in their order, with the
+// remembered minutes / on-off where there are any, else 20 min and on.
+export function setupRows(subjects, prefs) {
+  var p = prefs && prefs.subjects ? prefs.subjects : {};
+  return (Array.isArray(subjects) ? subjects : []).map(function (s) {
+    var r = p[s.subject];
+    return { subject: s.subject, note: s.note || "", mins: r ? r.mins : DEFAULT_SUBJECT_MINS, on: r ? r.on !== false : true };
+  });
+}
+
+export function mergeFocusPrefs(local, remote) {
+  var a = isObj(local) ? local : {}, b = isObj(remote) ? remote : {};
+  var out = {};
+  Object.keys(b).concat(Object.keys(a)).forEach(function (kid) {
+    if (kid in out) return;
+    var x = cleanPrefs(a[kid]), y = cleanPrefs(b[kid]);
+    if (!x && !y) return;
+    out[kid] = !y ? x : !x ? y : (x.updatedAt > y.updatedAt ? x : y);
+  });
+  return out;
+}

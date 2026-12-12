@@ -12,7 +12,7 @@ import { useFocusTools } from "../lib/useFocusTools.js";
 import {
   buildSteps, startRun, loadRun, saveRun, runningKids, currentStep, upNext, leftMs, isPaused, reachedZero, markTimeUp,
   pause, resume, addFive, finishStep, endBlock, logMinutes, loadMinutes, subjectTotals, fmtMins, fmtClock, clampMins,
-  DEFAULT_SUBJECT_MINS, BREAK_MINS, RUN_EVENT, MINUTES_KEY,
+  DEFAULT_SUBJECT_MINS, BREAK_MINS, RUN_EVENT, MINUTES_KEY, prefsFor, savePrefs, setupRows,
 } from "../lib/focusBlock.js";
 import { audioReady, chime } from "../lib/rhythmSound.js";
 import { focusKeepAwake } from "../lib/keepAwake.js";
@@ -91,10 +91,10 @@ export function FocusTimeRecords(props) {
 
 // ── setup sheet ─────────────────────────────────────────────────────────────
 function Setup(props) {
-  var [rows, setRows] = useState(function () {
-    return (props.subjects || []).map(function (s) { return { subject: s.subject, note: s.note || "", mins: DEFAULT_SUBJECT_MINS, on: true }; });
-  });
-  var [breaks, setBreaks] = useState(true);
+  // Opens with this child's choices from last time (minutes, which subjects
+  // were off, brain breaks), in the child's subject order.
+  var [rows, setRows] = useState(function () { return setupRows(props.subjects || [], prefsFor(props.kidId)); });
+  var [breaks, setBreaks] = useState(function () { var p = prefsFor(props.kidId); return p ? p.breaks !== false : true; });
   function upd(i, patch) { setRows(function (p) { return p.map(function (r, j) { return j === i ? Object.assign({}, r, patch) : r; }); }); }
   var count = rows.filter(function (r) { return r.on; }).length;
   function Switch(p) {
@@ -141,7 +141,12 @@ function Setup(props) {
         <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
           <button type="button" onClick={props.onClose} style={Object.assign({}, btn, { flex: 1, border: "1.5px solid " + NAVY, background: "transparent", color: NAVY })}>Cancel</button>
           <button type="button" data-testid="fb-go" disabled={count === 0}
-            onClick={function () { audioReady(); focusKeepAwake().start(); props.onStart(buildSteps(rows.map(function (r) { return Object.assign({}, r, { mins: clampMins(r.mins) }); }), breaks)); }}
+            onClick={function () {
+              audioReady(); focusKeepAwake().start();
+              var chosen = rows.map(function (r) { return Object.assign({}, r, { mins: clampMins(r.mins) }); });
+              savePrefs(props.kidId, chosen, breaks); // remembered for next time (synced)
+              props.onStart(buildSteps(chosen, breaks));
+            }}
             style={Object.assign({}, btn, { flex: 2, border: "none", background: count ? TEAL : "#9DBFBA", color: "#fff", cursor: count ? "pointer" : "default" })}>Start</button>
         </div>
       </div>

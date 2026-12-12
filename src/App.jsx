@@ -132,6 +132,7 @@ import PlusModal from "./billing/PlusModal.jsx"
 import FocusToolsMount, { openFocusTools } from "./components/FocusToolsScreen.jsx"
 import QuickCaptureFab from "./components/QuickCaptureFab.jsx"
 import { saveHouseholdExport } from "./lib/householdExport.js"
+import { sortSubjects, moveSubject, moveSubjectTo, sortBySubject } from "./lib/subjectOrder.js"
 import FocusBlockMount, { FocusBlockStart, FocusTimeRecords } from "./components/FocusBlock.jsx"
 
 // ── F-19: in-app confirm/prompt ───────────────────────────────────────────────
@@ -2984,7 +2985,7 @@ var _DIRTY_EXCLUDE = ["authToken","authUser","refreshToken","householdId","house
 // tidepoolChildren is not a real key — TidePool's per-child chores/
 // treasures are actually stored under coveData (see TidePoolTab, ~line
 // 12114) — substituted here since that's the real backing key.
-var CRITICAL_IMMEDIATE_KEYS = ["lighthouse", "coveData", "people", "exhale_buckets", "exhale_waves", "onboardingState", "lh_focus_minutes"];
+var CRITICAL_IMMEDIATE_KEYS = ["lighthouse", "coveData", "people", "exhale_buckets", "exhale_waves", "onboardingState", "lh_focus_minutes", "lh_focus_prefs"];
 
 // Shared dirty-marker for bespoke writers that bypass useSaved (e.g. saveWorkDays,
 // saveCalMarkers). Respects the hydration guard and the exclude list exactly the
@@ -15564,13 +15565,13 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
         var lhDailyToday = (hsChild.daily && typeof hsChild.daily === "object") ? hsChild.daily[todayIso] : null;
         var lhTasksToday = [];
         if (lhDailyToday && typeof lhDailyToday === "object" && lhDailyToday.tasks && typeof lhDailyToday.tasks === "object") {
-          Object.keys(lhDailyToday.tasks).forEach(function(subj){
+          sortBySubject(Object.keys(lhDailyToday.tasks), function(k){ return k; }, ((childSchool.homeschool && childSchool.homeschool.curricula) || [])).forEach(function(subj){
             (Array.isArray(lhDailyToday.tasks[subj]) ? lhDailyToday.tasks[subj] : []).forEach(function(t){ lhTasksToday.push(subj+": "+t.text); });
           });
         }
         var schWeekPlan = (childSchool.homeschool && childSchool.homeschool.weekPlan) || {};
         var schTodayPlan = schWeekPlan[TODAY_NAME] || null;
-        var schSubjectsToday = (schTodayPlan && Array.isArray(schTodayPlan.subjects)) ? schTodayPlan.subjects.map(function(s){ return s.name + (s.title ? ": "+s.title : ""); }) : [];
+        var schSubjectsToday = (schTodayPlan && Array.isArray(schTodayPlan.subjects)) ? sortBySubject(schTodayPlan.subjects, function(s){ return s && s.name; }, ((childSchool.homeschool && childSchool.homeschool.curricula) || [])).map(function(s){ return s.name + (s.title ? ": "+s.title : ""); }) : [];
         var todayLines = lhTasksToday.length > 0 ? lhTasksToday : schSubjectsToday;
         cards.push(
           <DashCard key="plan" sectionKey="plan" defaultOpen={true} emoji="🗓️" title="Today's Plan"
@@ -15611,7 +15612,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
         );
 
         // 3. Current Subjects/Curricula — prefer School's richer curricula records
-        var curricula = (childSchool.homeschool && Array.isArray(childSchool.homeschool.curricula)) ? childSchool.homeschool.curricula : [];
+        var curricula = sortSubjects((childSchool.homeschool && Array.isArray(childSchool.homeschool.curricula)) ? childSchool.homeschool.curricula : []);
         var lhSubjects = Array.isArray(hsChild.subjects) ? hsChild.subjects : [];
         var subjectNames = curricula.length > 0 ? curricula.map(function(c){ return c.subject + (c.name?(": "+c.name):""); }) : lhSubjects.slice();
         cards.push(
@@ -15854,7 +15855,10 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
       var curricula = Array.isArray(childSchoolHs.curricula) ? childSchoolHs.curricula : [];
       var lhSubjectNames = Array.isArray(hsChild.subjects) ? hsChild.subjects : [];
       function effectiveSubjectRecords() {
-        if (curricula.length > 0) return curricula;
+        // Per-child subject order (an optional `order` on each record — see
+        // src/lib/subjectOrder.js). Today, Week, Curriculum and the focus
+        // block all list subjects through this.
+        if (curricula.length > 0) return sortSubjects(curricula);
         return lhSubjectNames.map(function(s){ return { id:s, subject:s, name:"", website:"", notes:"" }; });
       }
       function saveSubjectRecords(list) {
@@ -15865,6 +15869,11 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
           next[activeChild] = Object.assign({}, existingChild, { homeschool: Object.assign({}, existingHs, { curricula: list }) });
           return next;
         });
+        // schoolData isn't in HomeFlow's push watch list, so a subject add /
+        // edit / delete / reorder sat unsent until some other change pushed.
+        // Ask for the normal debounced push once the setter has marked the key
+        // dirty (same pattern as setNextWeekMeals).
+        setTimeout(function(){ try{ window.dispatchEvent(new CustomEvent("af-data-changed",{detail:{key:"schoolData"}})); }catch(_e){ /* no window */ } },0);
       }
       var subjectRecords = effectiveSubjectRecords();
       var subjectNameList = subjectRecords.map(function(r){ return r.subject; });
@@ -16001,7 +16010,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
               )}
 
               {entries.length === 0 && lhAddMode !== "today-entry" && <div style={lhIn({ color:"#9a9488", textAlign:"center", padding:"1.5rem 0", fontSize:"0.85rem" })}>Nothing planned for today yet.</div>}
-              {entries.map(function(e) {
+              {sortBySubject(entries, function(e){ return e && e.subject; }, subjectRecords).map(function(e) {
                 return (
                   <div key={e.id} style={lhRow(e.subject, { background:"#fff", border:"1px solid #E7E1D4", borderRadius:"0.7rem", padding:"0.65rem 0.85rem", marginBottom:"0.5rem" })}>
                     <div style={lhIn({ display:"flex", alignItems:"flex-start", gap:"0.5rem" })}>
@@ -16067,7 +16076,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
       function WeekDayCard(props) {
         var day = props.day;
         var plan = getDayPlan(day);
-        var subjects = plan.subjects || [];
+        var subjects = sortBySubject(plan.subjects || [], function(s){ return s && s.name; }, subjectRecords);
         var isAdding = lhAddMode === "week-subj-"+day;
         // Fix 4 — session-local "just added" flags, keyed by subject id (not
         // persisted; purely a button-label confirmation).
@@ -16349,7 +16358,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
             <SectionShell tabName="plan-month" sectionName="weeksubjects" emoji="📚" title="This Week's Subjects" defaultOpen={true}>
               {PLAN_SCHOOL_DAYS.map(function(day) {
                 var plan = getDayPlan(day);
-                var subjects = plan.subjects || [];
+                var subjects = sortBySubject(plan.subjects || [], function(s){ return s && s.name; }, subjectRecords);
                 var isExpanded = !!expandedWeekDays[day];
                 return (
                   <div key={day} style={lhIn({ marginBottom:"0.5rem", borderBottom:"1px solid #F0EBDF", paddingBottom:"0.4rem" })}>
@@ -16653,7 +16662,8 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
               </div>
             )}
             {subjectRecords.length === 0 && lhAddMode !== "subject" && <div style={lhIn({ color:"#9a9488", fontSize:"0.82rem" })}>No subjects added yet.</div>}
-            {subjectRecords.map(function(r) {
+            {subjectRecords.length > 1 && <style>{".af-subj-handle{display:none}@media (hover:hover) and (pointer:fine){.af-subj-handle{display:flex}}"}</style>}
+            {subjectRecords.map(function(r, ri) {
               if (lhEditId === r.id) {
                 return formCard(
                   <div key={r.id}>
@@ -16663,19 +16673,33 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
                     {fieldRow("Notes", <textarea defaultValue={fv("notes","")} onChange={fSet("notes")} style={inp({ height:56, resize:"vertical" })}/>)}
                     {formBtns(function(){
                       var s=(fv("subject","")).trim(); if(!s) return;
-                      saveSubjectRecords(subjectRecords.map(function(x){ return x.id===r.id ? { id:r.id, subject:s, name:fv("name",""), website:fv("website",""), notes:fv("notes","") } : x; }));
+                      saveSubjectRecords(subjectRecords.map(function(x){ return x.id===r.id ? Object.assign({}, x, { id:r.id, subject:s, name:fv("name",""), website:fv("website",""), notes:fv("notes","") }) : x; }));
                       closeForm();
                     })}
                   </div>
                 );
               }
               return (
-                <div key={r.id} style={lhRow(r.subject, { background:"#fff", border:"1px solid #E7E1D4", borderRadius:"0.7rem", padding:"0.6rem 0.85rem", marginBottom:"0.45rem", display:"flex", alignItems:"flex-start", gap:"0.5rem" })}>
+                <div key={r.id} data-testid={"lh-subject-row-" + ri}
+                  onDragOver={function(e){ if (Array.prototype.indexOf.call(e.dataTransfer.types || [], "text/af-subject") !== -1) e.preventDefault(); }}
+                  onDrop={function(e){ var from = e.dataTransfer.getData("text/af-subject"); if (from && from !== r.id) { e.preventDefault(); saveSubjectRecords(moveSubjectTo(subjectRecords, from, r.id)); } }}
+                  style={lhRow(r.subject, { background:"#fff", border:"1px solid #E7E1D4", borderRadius:"0.7rem", padding:"0.6rem 0.85rem", marginBottom:"0.45rem", display:"flex", alignItems:"flex-start", gap:"0.5rem" })}>
+                  {subjectRecords.length > 1 && <span className="af-subj-handle" draggable="true" title="Drag to reorder" aria-hidden="true"
+                    onDragStart={function(e){ try { e.dataTransfer.setData("text/af-subject", r.id); e.dataTransfer.effectAllowed = "move"; } catch(_e) {} }}
+                    style={lhIn({ cursor:"grab", alignSelf:"stretch", alignItems:"center", padding:"0 0.25rem", color:"#9a9488", fontSize:"1rem", userSelect:"none" })}>⠿</span>}
                   <div style={lhIn({ flex:1 })}>
                     <div style={lhText(r.subject, { fontWeight:700, fontSize:"0.86rem", color:"#3a3a34" })}>{r.subject}</div>
                     {r.name && <div style={lhIn({ fontSize:"0.78rem", color:LC.seaglass, fontWeight:600 })}>{r.name}</div>}
                     {r.website && <div style={lhIn({ fontSize:"0.74rem", color:"#8a8578" })}>{r.website}</div>}
                   </div>
+                  {subjectRecords.length > 1 && <span style={lhIn({ display:"flex", gap:"0.15rem", flexShrink:0 })}>
+                    <button type="button" data-testid={"lh-subject-up-" + ri} aria-label={"Move " + r.subject + " up"} disabled={ri === 0}
+                      onClick={function(){ saveSubjectRecords(moveSubject(subjectRecords, r.id, -1)); }}
+                      style={lhIn({ width:44, height:44, borderRadius:"0.6rem", border:"1px solid #E7E1D4", background:"#FBF9F4", color:"#5a564c", cursor: ri === 0 ? "default" : "pointer", opacity: ri === 0 ? 0.35 : 1, fontSize:"1rem" })}>↑</button>
+                    <button type="button" data-testid={"lh-subject-down-" + ri} aria-label={"Move " + r.subject + " down"} disabled={ri === subjectRecords.length - 1}
+                      onClick={function(){ saveSubjectRecords(moveSubject(subjectRecords, r.id, 1)); }}
+                      style={lhIn({ width:44, height:44, borderRadius:"0.6rem", border:"1px solid #E7E1D4", background:"#FBF9F4", color:"#5a564c", cursor: ri === subjectRecords.length - 1 ? "default" : "pointer", opacity: ri === subjectRecords.length - 1 ? 0.35 : 1, fontSize:"1rem" })}>↓</button>
+                  </span>}
                   <button type="button" onClick={function(){ openEdit(r.id, r); }} style={lhIn({ background:"none", border:"none", cursor:"pointer", color:"#9a9488", fontSize:"0.75rem" })}>Edit</button>
                   <button type="button" onClick={function(){ saveSubjectRecords(subjectRecords.filter(function(x){ return x.id!==r.id; })); }} style={lhIn({ background:"none", border:"none", cursor:"pointer", color:LH_ROSE, fontSize:"0.75rem" })}>✕</button>
                 </div>
@@ -17351,7 +17375,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
       var gradeNotes = typeof gradesData.notes === "string" ? gradesData.notes : "";
       var portfolio = Array.isArray(hsChild.portfolio) ? hsChild.portfolio : [];
       var breakGoals = (schoolData[activeChild] && schoolData[activeChild].breakGoals) || [];
-      var curriculaForPortfolio = Array.isArray(childSchoolHs.curricula) ? childSchoolHs.curricula : [];
+      var curriculaForPortfolio = sortSubjects(Array.isArray(childSchoolHs.curricula) ? childSchoolHs.curricula : []);
       var lhSubjectsForPortfolio = Array.isArray(hsChild.subjects) ? hsChild.subjects : [];
       var subjectNameListForPortfolio = curriculaForPortfolio.length>0 ? curriculaForPortfolio.map(function(c){ return c.subject; }) : lhSubjectsForPortfolio.slice();
 
