@@ -21,12 +21,18 @@ var HAVE = !!(PG.initdb && PG.pg_ctl && PG.psql);
 var PORT = 54000 + Math.floor(Math.random() * 900);
 var dir;
 
-function sql(q) {
-  return execFileSync(PG.psql, ["-h", "127.0.0.1", "-p", String(PORT), "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-qAt", "-c", q], { encoding: "utf8" }).trim();
+function sql(q, db) {
+  return execFileSync(PG.psql, ["-h", "127.0.0.1", "-p", String(PORT), "-U", "postgres", "-d", db || "postgres", "-v", "ON_ERROR_STOP=1", "-qAt", "-c", q], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 }
-function sqlFile(f) {
-  execFileSync(PG.psql, ["-h", "127.0.0.1", "-p", String(PORT), "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-q", "-f", f], { encoding: "utf8" });
+function sqlFile(f, db) {
+  execFileSync(PG.psql, ["-h", "127.0.0.1", "-p", String(PORT), "-U", "postgres", "-d", db || "postgres", "-v", "ON_ERROR_STOP=1", "-q", "-f", f], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
+// Today's live setup in a database: the households table + the 5-row trigger.
+function liveToday(db) {
+  sql("create table public.households (id text primary key, owner_id uuid, data jsonb, updated_at timestamptz default now());", db);
+  sqlFile(path.resolve("sql/household-backups-2026-08.sql"), db);
+}
+var legacyBefore = "";
 function meals(dinner) {
   var o = {};
   ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].forEach(function (d, i) { o[d] = { dinner: dinner ? dinner + " " + i : "", _at: "1" }; });
@@ -35,7 +41,7 @@ function meals(dinner) {
 function q(v) { return "'" + JSON.stringify(v).replace(/'/g, "''") + "'"; }
 function counts(hh) {
   var rows = sql("select tier, count(*) from public.household_backups where household_id = '" + hh + "' group by tier order by tier").split("\n").filter(Boolean);
-  var o = { recent: 0, daily: 0, weekly: 0, guard: 0 };
+  var o = { legacy: 0, recent: 0, daily: 0, weekly: 0, guard: 0 };
   rows.forEach(function (r) { var p = r.split("|"); o[p[0]] = +p[1]; });
   return o;
 }
@@ -50,8 +56,11 @@ describe.skipIf(!HAVE)("household backups: tiers, shrink guard, restore (local P
     execFileSync(PG.pg_ctl, ["-D", path.join(dir, "data"), "-o", "-p " + PORT + " -k " + dir + " -c listen_addresses=127.0.0.1", "-l", path.join(dir, "log"), "-w", "start"], { stdio: "ignore" });
     // Minimal stand-ins for the live schema the SQL touches.
     sql("create role anon; create role authenticated;");
-    sql("create table public.households (id text primary key, owner_id uuid, data jsonb, updated_at timestamptz default now());");
-    sqlFile(path.resolve("sql/household-backups-2026-08.sql")); // the trigger that is live today
+    liveToday(); // the trigger that is live today
+    // A household already backed up by today's trigger (7 saves -> 5 rows kept).
+    sql("insert into public.households (id, data) values ('hh_legacy', " + q({ meals: meals("Soup") }) + "::jsonb)");
+    for (var i = 1; i <= 7; i++) save("hh_legacy", { counter: i });
+    legacyBefore = sql("select string_agg(id::text || ':' || md5(data::text) || ':' || created_at::text, ',' order by id) from public.household_backups where household_id = 'hh_legacy'");
     sqlFile(path.resolve("sql/2026-12_backup_tiers.sql"));
     sqlFile(path.resolve("sql/2026-12_backup_tiers.sql")); // re-running is safe
   }, 120000);
@@ -59,6 +68,66 @@ describe.skipIf(!HAVE)("household backups: tiers, shrink guard, restore (local P
     if (!dir) return;
     try { execFileSync(PG.pg_ctl, ["-D", path.join(dir, "data"), "-m", "immediate", "-w", "stop"], { stdio: "ignore" }); } catch (e) { /* already down */ }
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* ignore */ }
+  });
+
+  it("existing backup rows are kept unchanged and labelled 'legacy', and pruning never removes them", function () {
+    expect(sql("select count(*) from public.household_backups where household_id = 'hh_legacy'")).toBe("5");
+    expect(sql("select string_agg(distinct tier, ',') from public.household_backups where household_id = 'hh_legacy'")).toBe("legacy");
+    // same rows, same data, same timestamps as before the migration (and after re-running it)
+    var after = sql("select string_agg(id::text || ':' || md5(data::text) || ':' || created_at::text, ',' order by id) from public.household_backups where household_id = 'hh_legacy' and tier = 'legacy'");
+    expect(after).toBe(legacyBefore);
+    // 60 more saves over ~6 months: legacy rows are all still there
+    for (var i = 1; i <= 60; i++) { save("hh_legacy", { counter: 100 + i }); age("hh_legacy", "3 days"); }
+    expect(sql("select count(*) from public.household_backups where household_id = 'hh_legacy' and tier = 'legacy'")).toBe("5");
+    // and they don't use up the "last 20 saves": 20 of the newest saves are kept besides them
+    expect(+sql("select count(*) from public.household_backups where household_id = 'hh_legacy' and tier <> 'legacy'")).toBeGreaterThanOrEqual(20);
+  });
+
+  it("a failing backup never blocks the save (the save goes through; the backup is skipped)", function () {
+    sql("insert into public.households (id, data) values ('hh_block', " + q({ meals: meals("Soup") }) + "::jsonb)");
+    var before = +sql("select count(*) from public.household_backups where household_id = 'hh_block'");
+    // Make every backup insert for this household fail.
+    sql("alter table public.household_backups add constraint t_force_fail check (household_id <> 'hh_block') not valid");
+    try {
+      save("hh_block", { meals: meals("") });          // would also trip the guard
+      save("hh_block", { counter: 1 });
+      expect(sql("select data->>'counter' from public.households where id = 'hh_block'")).toBe("1");
+      expect(sql("select public.af_content_count(data->'meals') from public.households where id = 'hh_block'")).toBe("0");
+      expect(+sql("select count(*) from public.household_backups where household_id = 'hh_block'")).toBe(before);
+      expect(sql("select count(*) from public.household_guard_log where household_id = 'hh_block'")).toBe("0");
+      // a brand-new household is still created too
+      sql("insert into public.households (id, data) values ('hh_block2', '{}'::jsonb)");
+      sql("alter table public.household_backups drop constraint t_force_fail");
+      sql("alter table public.household_backups add constraint t_force_fail check (household_id <> 'hh_block2') not valid");
+      save("hh_block2", { counter: 5 });
+      expect(sql("select data->>'counter' from public.households where id = 'hh_block2'")).toBe("5");
+    } finally {
+      sql("alter table public.household_backups drop constraint if exists t_force_fail");
+    }
+  });
+
+  it("one transaction: if any statement fails, nothing in the file takes effect", function () {
+    sql("create database t_rollback");
+    liveToday("t_rollback");
+    sql("insert into public.households (id, data) values ('hh_t', " + q({ meals: meals("Soup") }) + "::jsonb)", "t_rollback");
+    save2(1);
+    function save2(n) { sql("update public.households set data = data || '{\"counter\": " + n + "}'::jsonb where id = 'hh_t'", "t_rollback"); }
+    var rows = sql("select count(*) from public.household_backups", "t_rollback");
+    // The real file with one failing statement injected just before commit.
+    var src = fs.readFileSync(path.resolve("sql/2026-12_backup_tiers.sql"), "utf8");
+    expect(src.match(/^begin;$/m)).not.toBeNull();
+    expect(src.match(/^commit;$/m)).not.toBeNull();
+    var broken = src.replace(/^commit;$/m, "select 1/0;\ncommit;");
+    var f = path.join(dir, "broken.sql");
+    fs.writeFileSync(f, broken);
+    expect(function () { sqlFile(f, "t_rollback"); }).toThrow();
+    expect(sql("select count(*) from information_schema.columns where table_name = 'household_backups' and column_name in ('tier','guard_keys')", "t_rollback")).toBe("0");
+    expect(sql("select to_regclass('public.household_guard_log') is null", "t_rollback")).toBe("t");
+    expect(sql("select count(*) from pg_proc where proname in ('af_list_snapshots','af_restore_key','af_content_count')", "t_rollback")).toBe("0");
+    expect(sql("select count(*) from public.household_backups", "t_rollback")).toBe(rows);
+    // the old trigger is still the one running
+    save2(2);
+    expect(sql("select count(*) from public.household_backups", "t_rollback")).toBe(String(Math.min(5, +rows + 1)));
   });
 
   it("content count ignores sync stamps (an empty meals week is 0)", function () {

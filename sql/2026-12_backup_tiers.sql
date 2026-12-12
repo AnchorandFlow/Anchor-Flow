@@ -3,9 +3,19 @@
 --
 -- NOT YET RUN ON LIVE. Paste into Supabase Dashboard -> SQL Editor and run
 -- only after sign-off. Safe to re-run: "if not exists" / "or replace" /
--- "drop ... if exists" throughout. Additive: existing backup rows are kept
--- (they become tier 'recent'); households.data is never modified except by
--- af_restore_key, which you run by hand.
+-- "drop ... if exists" throughout.
+--
+-- Guarantees:
+--   * One transaction (begin ... commit): if any statement fails, nothing
+--     in this file takes effect.
+--   * Existing backup rows are never deleted or changed: they are labelled
+--     tier 'legacy' and pruning never touches that tier. Their data is not
+--     modified. Clear them by hand later if you want the space back.
+--   * A backup can never block a household save: the whole trigger body
+--     catches any error, logs a warning and lets the save go through (a
+--     failed backup is skipped; nothing it half-wrote is kept).
+--   * households.data is never modified except by af_restore_key, which you
+--     run by hand.
 --
 -- Why: the old trigger kept only the 5 newest saves per household, and every
 -- sync is a save — the Dec 9 meals wipe had rolled out of the backups within
@@ -23,11 +33,16 @@
 --
 -- Schema notes: household_id is TEXT, same as households.id — no casts on ids.
 -- ============================================================
+begin;
 -- 1. Columns + guard log
-alter table public.household_backups add column if not exists tier text not null default 'recent';
+-- Existing rows get 'legacy' (the column's value at the moment it is added);
+-- new rows default to 'recent'. Re-running skips the add, so rows are never
+-- relabelled.
+alter table public.household_backups add column if not exists tier text not null default 'legacy';
+alter table public.household_backups alter column tier set default 'recent';
 alter table public.household_backups add column if not exists guard_keys text[];
 alter table public.household_backups drop constraint if exists household_backups_tier_check;
-alter table public.household_backups add constraint household_backups_tier_check check (tier in ('recent','daily','weekly','guard'));
+alter table public.household_backups add constraint household_backups_tier_check check (tier in ('legacy','recent','daily','weekly','guard'));
 create index if not exists household_backups_household_tier_idx on public.household_backups (household_id, tier, created_at desc);
 create table if not exists public.household_guard_log (
   id bigserial primary key,
@@ -91,6 +106,9 @@ declare
   nc integer;
   watched text[] := array['meals','nextWeekMeals','monthMeals','exhale_buckets','lighthouse','tidepoolChildren','people','travel','celebrations'];
 begin
+  -- Everything below is inside one protected block: any error is logged as a
+  -- warning and the save itself goes through untouched (see the end).
+  begin
   begin
     tz := coalesce(nullif(new.data -> 'familyProfile' ->> 'timezone', ''), 'UTC');
     local_now := now() at time zone tz;
@@ -133,18 +151,25 @@ begin
   insert into public.household_backups (household_id, data, tier)
   values (new.id, new.data, new_tier);
   -- Prune: keep the 20 newest saves, dailies 30 days, weeklies 12 weeks,
-  -- guards 30 days. Everything else for this household goes.
+  -- guards 30 days. 'legacy' rows (from before this file) are never pruned.
+  -- Everything else for this household goes.
   delete from public.household_backups b
   where b.household_id = new.id
+    and b.tier <> 'legacy'
     and b.id not in (
       select r.id from public.household_backups r
-      where r.household_id = new.id and r.tier <> 'guard'
+      where r.household_id = new.id and r.tier not in ('guard','legacy')
       order by r.created_at desc
       limit 20
     )
     and not (b.tier in ('daily','weekly') and b.created_at > now() - interval '30 days')
     and not (b.tier = 'weekly' and b.created_at > now() - interval '12 weeks')
     and not (b.tier = 'guard' and b.created_at > now() - interval '30 days');
+  exception when others then
+    -- Never block the save: this block's own writes are rolled back, the
+    -- household row is saved as normal.
+    raise warning 'household backup skipped for %: % (%)', new.id, sqlerrm, sqlstate;
+  end;
   return new;
 end;
 $FIX$;
@@ -232,6 +257,7 @@ $FIX$;
 revoke all on function public.af_list_snapshots(text) from public, anon, authenticated;
 revoke all on function public.af_restore_key(uuid, text) from public, anon, authenticated;
 revoke all on function public.af_content_count(jsonb) from public, anon, authenticated;
+commit;
 -- 5. Checks (read-only) — run after:
 -- select tier, count(*) from public.household_backups group by tier;
 -- select * from public.af_list_snapshots('<household id>');
