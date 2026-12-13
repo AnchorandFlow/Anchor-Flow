@@ -133,6 +133,8 @@ import FocusToolsMount, { openFocusTools } from "./components/FocusToolsScreen.j
 import QuickCaptureFab from "./components/QuickCaptureFab.jsx"
 import { saveHouseholdExport } from "./lib/householdExport.js"
 import { sortSubjects, moveSubject, moveSubjectTo, sortBySubject } from "./lib/subjectOrder.js"
+import { stampMonthMeals, guardMonthMealsPush } from "./lib/monthMeals.js"
+import { householdTimeZone, weekStartSunday, rolloverNeeded } from "./lib/householdTime.js"
 import FocusBlockMount, { FocusBlockStart, FocusTimeRecords } from "./components/FocusBlock.jsx"
 
 // ── F-19: in-app confirm/prompt ───────────────────────────────────────────────
@@ -1346,12 +1348,12 @@ function myDisplayName(people, myPersonId, preferredName, authUser) {
 // reported as "meals not clearing at week end" / "next week not rolling
 // over". Built from local Y/M/D components directly instead, matching the
 // existing localDateStr() helper used elsewhere for the same reason.
-const getThisSunday = () => {
-  const d = new Date();
-  const day = d.getDay(); // 0=Sun, 1=Mon...
-  d.setDate(d.getDate() - day);
-  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-};
+// Week start fix (Dec 2026): the week is now worked out in the HOUSEHOLD's
+// time zone (familyProfile.timezone), not the device's — a phone set to
+// another zone (travel, a browser reporting UTC) used to compute next week on
+// Saturday evening and roll every device over early. See
+// src/lib/householdTime.js. The week turns at local midnight, Sunday.
+const getThisSunday = () => weekStartSunday(new Date(), householdTimeZone());
 // Sanitizes a single meals[day] object. Every field is coerced to a plain
 // string EXCEPT groceryItems, which the Edit-meal modal (saveEdit, and its
 // render at the groceryItems list/map below) stores and reads as a real
@@ -1396,6 +1398,14 @@ function computeMealsRollover(thisSunday) {
       } catch { return null; }
     })();
     if (!storedWeekOf || storedWeekOf === thisSunday) return null;
+    // Only roll over when the stored week is EARLIER than this week. A stamp
+    // that is ahead (from a device whose clock or zone runs ahead) is set back
+    // to this week without promoting anything, so the real rollover still
+    // happens at midnight on Sunday.
+    if (!rolloverNeeded(storedWeekOf, thisSunday)) {
+      localStorage.setItem("af_mealsWeekOf", JSON.stringify(thisSunday));
+      return null;
+    }
     const nextRaw = (() => { try { return JSON.parse(localStorage.getItem("af_nextWeekMeals")||"null"); } catch { return null; } })();
     // This device's "next week" is only this week's plan if it was saved for
     // exactly this week (last rollover one week ago). A device away longer
@@ -3757,6 +3767,28 @@ function createLocalBackup() {
           try { localStorage.setItem("af_dirtyKeys", "[]"); } catch {}
           return;
         }
+        // Month plan: merge with the server's current copy right before sending,
+        // so a push can never drop or blank cells the server has unless this
+        // device edited them more recently (src/lib/monthMeals.js). If the
+        // server copy can't be read, the month plan waits for the next push.
+        let _monthMealsHeld = false;
+        if (mergePatch.monthMeals !== undefined) {
+          try {
+            const _srv = await sbFetch(`/rest/v1/households?id=eq.${hid}&select=monthMeals:data->monthMeals&limit=1`, { _token: token });
+            const _row = _srv && _srv[0];
+            const _serverMonth = _row ? (_row.monthMeals !== undefined ? _row.monthMeals : (_row.data && _row.data.monthMeals)) : null;
+            const _g = guardMonthMealsPush(mergePatch.monthMeals, _serverMonth);
+            if (_g.kept.length) {
+              console.warn("[AF SYNC] monthMeals: kept " + _g.kept.length + " server cell(s) this push would have dropped or blanked", _g.kept);
+              try { localStorage.setItem("af_monthMeals", JSON.stringify(_g.value)); } catch {}
+            }
+            mergePatch.monthMeals = _g.value;
+          } catch (_e) {
+            console.warn("[AF SYNC] monthMeals: couldn't read the server copy — holding the month plan for the next push");
+            delete mergePatch.monthMeals;
+            _monthMealsHeld = true;
+          }
+        }
         const patchBody = Object.assign({}, mergePatch, { _meta: { updated_by_device: deviceId, app_version: APP_VERSION, pushed_at: updatedAt } });
         if (window.AF_TRACE && opId) console.log("[AF_TRACE "+opId+"] SUPABASE_MERGE_SENT keys="+Object.keys(mergePatch).join(","));
         const rpcResp = await sbFetch("/rest/v1/rpc/merge_household_data", {
@@ -3772,7 +3804,7 @@ function createLocalBackup() {
         try { localStorage.setItem("af_lastPushedAt", serverTs); } catch {}
         try { localStorage.setItem("af_lastHHSync", serverTs); } catch {}
         try { localStorage.setItem("af_lastPushAt", String(Date.now())); } catch {}
-        try { localStorage.setItem("af_dirtyKeys", "[]"); } catch {} // clear dirty — merge succeeded
+        try { localStorage.setItem("af_dirtyKeys", _monthMealsHeld ? JSON.stringify(["monthMeals"]) : "[]"); } catch {} // clear dirty — merge succeeded
         AF_DEBUG&&console.log("[AF SYNC] merge success updated_at", serverTs, "— keys:", Object.keys(mergePatch));
       } else {
         // Row does not exist — INSERT (first time only)
@@ -10719,7 +10751,9 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
           var WEEK_LABELS=["Week 1","Week 2","Week 3","Week 4"];
           var monthKey="af_monthMeals";
           function getMonthMeals(){try{return JSON.parse(localStorage.getItem(monthKey)||"{}");}catch{return{};}}
-          function saveMonthMeals(d){try{localStorage.setItem(monthKey,JSON.stringify(d));}catch{} requestPush("monthMeals");}
+          // Each edited cell gets its own edit time (src/lib/monthMeals.js), so a
+          // stale or empty copy elsewhere can never replace it.
+          function saveMonthMeals(d){var next=stampMonthMeals(getMonthMeals(),d,Date.now());try{localStorage.setItem(monthKey,JSON.stringify(next));}catch{} requestPush("monthMeals");}
           var monthMeals=getMonthMeals();
           return(
             <div>
@@ -10750,7 +10784,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
                         return(
                           <div key={day} style={{display:"grid",gridTemplateColumns:"70px 1fr auto",gap:"0.5rem",alignItems:"center",padding:"0.28rem 0",borderBottom:"1px solid "+T.borderSoft}}>
                             <span style={{fontSize:"0.72rem",fontWeight:700,color:T.textFaint}}>{day.slice(0,3)}</span>
-                            <input defaultValue={monthMeals[k]||""} onBlur={function(e){var d=getMonthMeals();d[k]=e.target.value;saveMonthMeals(d);}} placeholder="Dinner…" style={{...inp({padding:"0.28rem 0.5rem",fontSize:"0.8rem",border:"none",background:"transparent",width:"100%"})}}/>
+                            <input key={k+"|"+(monthMeals[k]||"")} defaultValue={monthMeals[k]||""} onBlur={function(e){if(e.target.value===e.target.defaultValue)return;var d=getMonthMeals();d[k]=e.target.value;saveMonthMeals(d);}} placeholder="Dinner…" style={{...inp({padding:"0.28rem 0.5rem",fontSize:"0.8rem",border:"none",background:"transparent",width:"100%"})}}/>
                             <MealBankDrawer mealType="dinner" allBank={[...MEAL_BANK_DATA,...mealBankCustom].slice().sort(function(a,b){return a.name.localeCompare(b.name);})} onApply={function(mb){var d=getMonthMeals();d[k]=mb.name;saveMonthMeals(d);}} onAddToShopping={addIngredientToShopping}/>
                           </div>
                         );

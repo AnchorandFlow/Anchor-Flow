@@ -14,6 +14,7 @@
 import { mergeSafeHarbor } from "./shell/safe-harbor-migrate.js";
 import { mergeSunsetLog } from "./lib/sunsetLog.js";
 import { mergeFocusMinutes, mergeFocusPrefs } from "./lib/focusBlock.js";
+import { mergeMonthMeals, monthMealsAhead } from "./lib/monthMeals.js";
 
 // ── Meal day order ─────────────────────────────────────────────────────────────
 // App.jsx line 514 (module scope). Three definitions exist in App.jsx; this is the
@@ -658,7 +659,7 @@ export function coveListIsShared(list) {
 // dirty-skip in the pull loops exists to protect wholesale-replace keys).
 // Without this, a dirty sunset_log skips the merge, and the next push sends
 // a log missing another member's entry for the same night.
-export var MERGE_WHILE_DIRTY = ["sunset_log", "meals", "nextWeekMeals", "lh_focus_minutes", "lh_focus_prefs"];
+export var MERGE_WHILE_DIRTY = ["sunset_log", "meals", "nextWeekMeals", "lh_focus_minutes", "lh_focus_prefs", "monthMeals"];
 
 // ── meals / nextWeekMeals: per-day merge ──────────────────────────────────────
 // (Next Week's plan has the same shape and the same rules.)
@@ -761,6 +762,21 @@ export function applyHouseholdKey(k, remoteVal) {
       try {
         var dk = JSON.parse(localStorage.getItem("af_dirtyKeys") || "[]");
         if (dk.indexOf(k) === -1) { dk.push(k); localStorage.setItem("af_dirtyKeys", JSON.stringify(dk)); }
+      } catch { /* storage blocked */ }
+      try { window.dispatchEvent(new CustomEvent("af-data-changed", { detail: { key: k } })); } catch { /* no window */ }
+    }
+    return;
+  }
+  // Month plan: cell-by-cell merge with edit times (src/lib/monthMeals.js) —
+  // never a wholesale replace, so an old or empty copy can't win.
+  if (k === "monthMeals") {
+    var localMM = null;
+    try { var rawMM = localStorage.getItem("af_monthMeals"); localMM = rawMM ? JSON.parse(rawMM) : null; } catch { /* unreadable: treat as empty */ }
+    try { localStorage.setItem("af_monthMeals", JSON.stringify(mergeMonthMeals(localMM, remoteVal))); } catch { /* storage blocked */ }
+    if (monthMealsAhead(localMM, remoteVal)) {
+      try {
+        var dkm = JSON.parse(localStorage.getItem("af_dirtyKeys") || "[]");
+        if (dkm.indexOf(k) === -1) { dkm.push(k); localStorage.setItem("af_dirtyKeys", JSON.stringify(dkm)); }
       } catch { /* storage blocked */ }
       try { window.dispatchEvent(new CustomEvent("af-data-changed", { detail: { key: k } })); } catch { /* no window */ }
     }
