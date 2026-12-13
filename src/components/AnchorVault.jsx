@@ -6,7 +6,7 @@ import DosingTracker from "./DosingTracker"
 import RipplesRoom from "../shell/RipplesRoom"
 import SafeHarbor from "../shell/SafeHarbor"
 import { REDESIGN } from "../design/redesignFlag.js"
-import { gradient } from "../design/tokens.js"
+import { gradient, onDark } from "../design/tokens.js"
 import VaultFull from "../redesign/VaultFull.jsx"
 import AppFooter from "../shell/AppFooter.jsx"
 import { fmtVaultDate, localYmd, sysNextDate, sysNextDue, sysStatus, sysStatusLabel, normalizeSystems, subNextRenewal, vaxStatus } from "../lib/vaultDates.js"
@@ -668,14 +668,14 @@ function InventorySection({ onAddToShopping }) {
         {[["inventory","📦 Inventory"],["favorites","⭐ Favorites"]].map(function(pair) {
           const v = pair[0]; const l = pair[1]
           return (
-            <button key={v} onClick={function() { setActiveTab(v) }} style={{ background: "none", border: "none", borderBottom: activeTab===v ? "2px solid #c8a97a" : "2px solid transparent", padding: "8px 14px", fontSize: 12, color: activeTab===v ? "#c8a97a" : "rgba(250,248,244,0.35)", fontFamily: "DM Sans,sans-serif", cursor: "pointer", fontWeight: activeTab===v ? 700 : 400 }}>{l}</button>
+            <button key={v} onClick={function() { setActiveTab(v) }} style={{ background: "none", border: "none", borderBottom: activeTab===v ? "2px solid #c8a97a" : "2px solid transparent", padding: "8px 14px", fontSize: 12, color: activeTab===v ? "#c8a97a" : onDark.soft, fontFamily: "DM Sans,sans-serif", cursor: "pointer", fontWeight: activeTab===v ? 700 : 400 }}>{l}</button>
           )
         })}
       </div>
 
       {activeTab === "favorites" && (
         <div>
-          <div style={{ fontSize: 12, color: "rgba(250,248,244,0.42)", fontFamily: "DM Sans,sans-serif", marginBottom: 12, lineHeight: 1.5 }}>Your go-to products — brands you love, where to find them.</div>
+          <div style={{ fontSize: 12, color: onDark.soft, fontFamily: "DM Sans,sans-serif", marginBottom: 12, lineHeight: 1.5 }}>Your go-to products — brands you love, where to find them.</div>
 
           {/* ── Add form ── */}
           {addingFav ? (
@@ -741,9 +741,9 @@ function InventorySection({ onAddToShopping }) {
               const count = s.id === "all" ? favorites.length : favorites.filter(function(f) { return (f.subcat || "other") === s.id }).length
               if (count === 0 && s.id !== "all") return null
               return (
-                <div key={s.id} onClick={function() { setFavSubcat(s.id) }} style={{ padding: "6px 11px", fontSize: 11, cursor: "pointer", borderBottom: favSubcat===s.id ? "2px solid #c8a97a" : "2px solid transparent", color: favSubcat===s.id ? "#c8a97a" : "rgba(250,248,244,0.35)", fontFamily: "DM Sans,sans-serif", display: "flex", alignItems: "center", gap: 3, whiteSpace: "nowrap", flexShrink: 0 }}>
+                <div key={s.id} onClick={function() { setFavSubcat(s.id) }} style={{ padding: "6px 11px", fontSize: 11, cursor: "pointer", borderBottom: favSubcat===s.id ? "2px solid #c8a97a" : "2px solid transparent", color: favSubcat===s.id ? "#c8a97a" : onDark.soft, fontFamily: "DM Sans,sans-serif", display: "flex", alignItems: "center", gap: 3, whiteSpace: "nowrap", flexShrink: 0 }}>
                   {s.icon} {s.label}
-                  {count > 0 && <span style={{ fontSize: 9, color: favSubcat===s.id ? "#c8a97a" : "rgba(250,248,244,0.25)", marginLeft: 1 }}>({count})</span>}
+                  {count > 0 && <span style={{ fontSize: 9, color: favSubcat===s.id ? "#c8a97a" : onDark.soft, marginLeft: 1 }}>({count})</span>}
                 </div>
               )
             })}
@@ -751,7 +751,7 @@ function InventorySection({ onAddToShopping }) {
 
           {/* ── Favorites list ── */}
           {favorites.length === 0 ? (
-            <div style={{ fontSize: 13, color: "rgba(250,248,244,0.3)", fontStyle: "italic", fontFamily: "DM Sans,sans-serif", textAlign: "center", padding: "32px 0" }}>No favorites yet — add a product above.</div>
+            <div style={{ fontSize: 13, color: onDark.soft, fontStyle: "italic", fontFamily: "DM Sans,sans-serif", textAlign: "center", padding: "32px 0" }}>No favorites yet — add a product above.</div>
           ) : (
             <div>
               {favorites.filter(function(f) { return favSubcat === "all" || (f.subcat || "other") === favSubcat }).map(function(fav) {
@@ -788,7 +788,7 @@ function InventorySection({ onAddToShopping }) {
                 )
               })}
               {favorites.filter(function(f) { return favSubcat === "all" || (f.subcat || "other") === favSubcat }).length === 0 && (
-                <div style={{ fontSize: 13, color: "rgba(250,248,244,0.3)", fontStyle: "italic", fontFamily: "DM Sans,sans-serif", textAlign: "center", padding: "24px 0" }}>No favorites in this category yet.</div>
+                <div style={{ fontSize: 13, color: onDark.soft, fontStyle: "italic", fontFamily: "DM Sans,sans-serif", textAlign: "center", padding: "24px 0" }}>No favorites in this category yet.</div>
               )}
             </div>
           )}
@@ -797,9 +797,9 @@ function InventorySection({ onAddToShopping }) {
 
       {activeTab === "inventory" && (
         <div>
-          <div style={{ fontSize: 12, color: "rgba(250,248,244,0.42)", fontFamily: "DM Sans,sans-serif", marginBottom: 16, lineHeight: 1.5 }}>Tap ✓ to mark low (adds to shopping). Drag ⠿ to reorder. Click a category to type directly.</div>
+          <div style={{ fontSize: 12, color: onDark.soft, fontFamily: "DM Sans,sans-serif", marginBottom: 16, lineHeight: 1.5 }}>Tap ✓ to mark low (adds to shopping). Drag ⠿ to reorder. Click a category to type directly.</div>
           {totalLow > 0 && (
-            <div style={{ background: "rgba(200,131,74,0.1)", border: "1px solid rgba(200,131,74,0.25)", borderRadius: 10, padding: "10px 14px", marginBottom: 14, fontSize: 12, color: "#a05c10", fontFamily: "DM Sans,sans-serif" }}>
+            <div style={{ background: "rgba(200,131,74,0.1)", border: "1px solid rgba(200,131,74,0.25)", borderRadius: 10, padding: "10px 14px", marginBottom: 14, fontSize: 12, color: onDark.warn, fontFamily: "DM Sans,sans-serif" }}>
               {totalLow} item{totalLow > 1 ? "s" : ""} running low — added to your shopping list
             </div>
           )}
@@ -812,7 +812,7 @@ function InventorySection({ onAddToShopping }) {
             {CATS.map(function(cat) {
               const low = (items[cat.id] || []).filter(function(x) { return !x.stocked }).length
               return (
-                <div key={cat.id} onClick={function() { setActiveCat(cat.id); setEditing(null); setInlineAdding({}); setInlineVal({}) }} style={{ padding: "7px 12px", fontSize: 11, cursor: "pointer", borderBottom: activeCat === cat.id ? "2px solid #c8a97a" : "2px solid transparent", color: activeCat === cat.id ? "#c8a97a" : "rgba(250,248,244,0.35)", fontFamily: "DM Sans,sans-serif", display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap", flexShrink: 0 }}>
+                <div key={cat.id} onClick={function() { setActiveCat(cat.id); setEditing(null); setInlineAdding({}); setInlineVal({}) }} style={{ padding: "7px 12px", fontSize: 11, cursor: "pointer", borderBottom: activeCat === cat.id ? "2px solid #c8a97a" : "2px solid transparent", color: activeCat === cat.id ? "#c8a97a" : onDark.soft, fontFamily: "DM Sans,sans-serif", display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap", flexShrink: 0 }}>
                   {cat.icon} {cat.label}
                   {low > 0 && <span style={{ background: "rgba(160,92,16,0.15)", color: "#a05c10", fontSize: 8, borderRadius: 4, padding: "1px 5px", fontWeight: 700 }}>{low}</span>}
                 </div>
@@ -1895,8 +1895,8 @@ function CelebrationsSection({ calEvents, onOpenRecipe, onBrowseRecipes }) {
     <div>
       {!detailCelebId && (<>
       <div style={{ display: "flex", gap: 0, borderBottom: "1px solid rgba(250,242,229,0.08)", marginBottom: 16 }}>
-        <button onClick={function() { setCelebTab("celebrations") }} style={{ background: "none", border: "none", borderBottom: celebTab==="celebrations" ? "2px solid #c8a97a" : "2px solid transparent", padding: "8px 16px", fontSize: 13, color: celebTab==="celebrations" ? "#c8a97a" : "rgba(250,248,244,0.4)", fontFamily: "DM Sans,sans-serif", cursor: "pointer", fontWeight: celebTab==="celebrations" ? 700 : 500 }}>Celebrations</button>
-        <button onClick={function() { setCelebTab("gifts") }} style={{ background: "none", border: "none", borderBottom: celebTab==="gifts" ? "2px solid #c8a97a" : "2px solid transparent", padding: "8px 16px", fontSize: 13, color: celebTab==="gifts" ? "#c8a97a" : "rgba(250,248,244,0.4)", fontFamily: "DM Sans,sans-serif", cursor: "pointer", fontWeight: celebTab==="gifts" ? 700 : 500 }}>Gifts</button>
+        <button onClick={function() { setCelebTab("celebrations") }} style={{ background: "none", border: "none", borderBottom: celebTab==="celebrations" ? "2px solid #c8a97a" : "2px solid transparent", padding: "8px 16px", fontSize: 13, color: celebTab==="celebrations" ? "#c8a97a" : onDark.soft, fontFamily: "DM Sans,sans-serif", cursor: "pointer", fontWeight: celebTab==="celebrations" ? 700 : 500 }}>Celebrations</button>
+        <button onClick={function() { setCelebTab("gifts") }} style={{ background: "none", border: "none", borderBottom: celebTab==="gifts" ? "2px solid #c8a97a" : "2px solid transparent", padding: "8px 16px", fontSize: 13, color: celebTab==="gifts" ? "#c8a97a" : onDark.soft, fontFamily: "DM Sans,sans-serif", cursor: "pointer", fontWeight: celebTab==="gifts" ? 700 : 500 }}>Gifts</button>
       </div>
 
       {celebTab === "celebrations" && (<>
@@ -1905,7 +1905,7 @@ function CelebrationsSection({ calEvents, onOpenRecipe, onBrowseRecipes }) {
           : <div style={{ fontFamily: "Cormorant Garamond,serif", fontSize: 22, fontWeight: 600, color: "#faf8f4" }}>Celebrations</div>}
         <button onClick={function() { setAdding(function(p) { return !p }); setForm({ name: "", month: "", day: "", year: "", notes: "" }) }} style={{ background: "rgba(200,169,122,0.12)", border: "1px solid rgba(200,169,122,0.3)", borderRadius: 8, padding: "6px 14px", fontSize: 12, color: "#c8a97a", fontFamily: "DM Sans,sans-serif", cursor: "pointer", fontWeight: 600 }}>+ Add</button>
       </div>
-      {!vc && <div style={{ fontSize: 12, color: "rgba(250,248,244,0.42)", fontFamily: "DM Sans,sans-serif", marginBottom: 16 }}>{upcoming.length} upcoming · {passedThisYear} passed this year</div>}
+      {!vc && <div style={{ fontSize: 12, color: onDark.soft, fontFamily: "DM Sans,sans-serif", marginBottom: 16 }}>{upcoming.length} upcoming · {passedThisYear} passed this year</div>}
 
       {/* Featured "Next Up" panel (Celebrations redesign) */}
       {nextUp && (
@@ -1964,12 +1964,12 @@ function CelebrationsSection({ calEvents, onOpenRecipe, onBrowseRecipes }) {
         {[["upcoming","Upcoming"],["all","All"]].map(function(pair) {
           const v = pair[0]; const l = pair[1]
           return (
-            <button key={v} onClick={function() { setFilter(v) }} style={{ background: "none", border: "none", borderBottom: filter===v ? "2px solid #c8a97a" : "2px solid transparent", padding: "7px 14px", fontSize: 12, color: filter===v ? "#c8a97a" : "rgba(250,248,244,0.35)", fontFamily: "DM Sans,sans-serif", cursor: "pointer", fontWeight: filter===v ? 700 : 400 }}>{l}</button>
+            <button key={v} onClick={function() { setFilter(v) }} style={{ background: "none", border: "none", borderBottom: filter===v ? "2px solid #c8a97a" : "2px solid transparent", padding: "7px 14px", fontSize: 12, color: filter===v ? "#c8a97a" : onDark.soft, fontFamily: "DM Sans,sans-serif", cursor: "pointer", fontWeight: filter===v ? 700 : 400 }}>{l}</button>
           )
         })}
       </div>
 
-      {gridEntries.length === 0 && <div style={{ fontSize: 13, color: "#4a6275", fontStyle: "italic", fontFamily: "DM Sans,sans-serif", textAlign: "center", padding: "32px 0" }}>No celebrations yet — tap + Add to get started.</div>}
+      {gridEntries.length === 0 && <div style={{ fontSize: 13, color: onDark.soft, fontStyle: "italic", fontFamily: "DM Sans,sans-serif", textAlign: "center", padding: "32px 0" }}>No celebrations yet — tap + Add to get started.</div>}
       {gridEntries.length > 0 && (
         <div className="af-card-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
           {gridEntries.map(function(e) {
@@ -2008,7 +2008,7 @@ function CelebrationsSection({ calEvents, onOpenRecipe, onBrowseRecipes }) {
           <div onClick={function() { setPastCollapsed(function(p) { return !p }) }} style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", padding: "8px 0", borderTop: "0.5px solid rgba(250,242,229,0.08)" }}>
             <span style={{ flex: 1, fontSize: 13, fontWeight: 700, color: "rgba(250,248,244,0.5)", fontFamily: "DM Sans,sans-serif" }}>Past this year ({pastThisYearEntries.length})</span>
             {vc ? <span style={{ fontSize: 12, fontWeight: 700, color: "rgba(250,248,244,0.75)", fontFamily: "DM Sans,sans-serif" }}>{pastCollapsed ? "Show" : "Hide"}</span>
-              : <span style={{ fontSize: 11, color: "rgba(250,248,244,0.4)", transform: pastCollapsed ? "rotate(0deg)" : "rotate(180deg)", transition: "transform 0.2s" }}>▾</span>}
+              : <span style={{ fontSize: 11, color: onDark.soft, transform: pastCollapsed ? "rotate(0deg)" : "rotate(180deg)", transition: "transform 0.2s" }}>▾</span>}
           </div>
           {!pastCollapsed && (
             <div className="af-card-grid-2" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 10 }}>
@@ -2164,7 +2164,7 @@ function CelebrationsSection({ calEvents, onOpenRecipe, onBrowseRecipes }) {
                 <div style={{ fontSize: 32, flexShrink: 0 }}>{detailCeleb.emoji}</div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontFamily: "Cormorant Garamond,serif", fontSize: 20, fontWeight: 700, color: "#faf8f4" }}>{detailCeleb.label}</div>
-                  <div style={{ fontSize: 12, color: "rgba(250,248,244,0.42)", fontFamily: "DM Sans,sans-serif", marginTop: 2 }}>
+                  <div style={{ fontSize: 12, color: onDark.soft, fontFamily: "DM Sans,sans-serif", marginTop: 2 }}>
                     {detailCeleb.month && MONTHS[detailCeleb.month-1]+" "+detailCeleb.day}{" · "}{detailCeleb.typeInfo && detailCeleb.typeInfo.label}{" · "}{detailCeleb.countdown}
                   </div>
                 </div>
@@ -2374,7 +2374,7 @@ function CelebrationsSection({ calEvents, onOpenRecipe, onBrowseRecipes }) {
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
               {CELEBRATION_TYPES.map(function(t) {
                 return (
-                  <button key={t.id} onClick={function() { setEditForm(function(p) { return {...p, type: t.id} }) }} style={{ background: editForm.type === t.id ? "rgba(200,169,122,0.2)" : "rgba(250,242,229,0.04)", border: "1px solid " + (editForm.type === t.id ? "rgba(200,169,122,0.5)" : "rgba(250,242,229,0.1)"), borderRadius: 20, padding: "4px 10px", fontSize: 11, color: editForm.type === t.id ? "#c8a97a" : "rgba(250,248,244,0.45)", fontFamily: "DM Sans,sans-serif", cursor: "pointer", fontWeight: editForm.type === t.id ? 700 : 400 }}>
+                  <button key={t.id} onClick={function() { setEditForm(function(p) { return {...p, type: t.id} }) }} style={{ background: editForm.type === t.id ? "rgba(200,169,122,0.2)" : "rgba(250,242,229,0.04)", border: "1px solid " + (editForm.type === t.id ? "rgba(200,169,122,0.5)" : "rgba(250,242,229,0.1)"), borderRadius: 20, padding: "4px 10px", fontSize: 11, color: editForm.type === t.id ? "#c8a97a" : onDark.soft, fontFamily: "DM Sans,sans-serif", cursor: "pointer", fontWeight: editForm.type === t.id ? 700 : 400 }}>
                     {t.emoji} {t.label}
                   </button>
                 )
@@ -2382,7 +2382,7 @@ function CelebrationsSection({ calEvents, onOpenRecipe, onBrowseRecipes }) {
             </div>
             <input value={editForm.name} onChange={function(ev) { setEditForm(function(p) { return {...p, name: ev.target.value} }) }} placeholder="Name" style={Object.assign({}, MODAL_INP, {width: "100%", marginBottom: 8})} />
             <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-              <select value={editForm.month} onChange={function(ev) { setEditForm(function(p) { return {...p, month: ev.target.value} }) }} style={Object.assign({}, MODAL_INP, { flex: 2, color: editForm.month ? "#faf8f4" : "rgba(250,248,244,0.35)", WebkitAppearance: "none", appearance: "none" })}>
+              <select value={editForm.month} onChange={function(ev) { setEditForm(function(p) { return {...p, month: ev.target.value} }) }} style={Object.assign({}, MODAL_INP, { flex: 2, color: editForm.month ? "#faf8f4" : onDark.soft, WebkitAppearance: "none", appearance: "none" })}>
                 <option value="" style={{ background: "#243A5A", color: "rgba(250,248,244,0.5)" }}>Month</option>
                 {MONTHS.map(function(m, mi) { return <option key={mi} value={mi+1} style={{ background: "#243A5A", color: "#faf8f4" }}>{m}</option> })}
               </select>
@@ -2673,7 +2673,7 @@ function PetsSection() {
 
       {/* ID Tags */}
       <div style={{ marginBottom: 16 }}>
-        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(250,248,244,0.25)", fontFamily: "DM Sans,sans-serif", marginBottom: 8 }}>🏷 ID & Registration</div>
+        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: onDark.soft, fontFamily: "DM Sans,sans-serif", marginBottom: 8 }}>🏷 ID & Registration</div>
         <div style={{ background: cardBg, border: "1px solid " + border, borderRadius: 8, padding:A.cardPadding, display: "flex", flexDirection: "column", gap: 10 }}>
           {[{key:"rabies",label:"Rabies tag #"},{key:"chip",label:"Microchip #"},{key:"registration",label:"Registration #"}].map(function(f) {
             return (
@@ -2699,7 +2699,7 @@ function PetsSection() {
       {/* Vaccines */}
       <div style={{ marginBottom: 16 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-          <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(250,248,244,0.25)", fontFamily: "DM Sans,sans-serif" }}>💉 Vaccines</div>
+          <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: onDark.soft, fontFamily: "DM Sans,sans-serif" }}>💉 Vaccines</div>
           <button onClick={function() { setAddingVaccine(function(p){return !p}) }} style={{ background: "rgba(200,169,122,0.1)", border: "1px solid rgba(200,169,122,0.2)", borderRadius: 7, padding: "3px 10px", fontSize: 11, color: sand, fontFamily: "DM Sans,sans-serif", cursor: "pointer", fontWeight: 600 }}>+ Add</button>
         </div>
         {addingVaccine && (
@@ -2743,7 +2743,7 @@ function PetsSection() {
           </div>
         )}
         {vaccines.length === 0 && !addingVaccine ? (
-          <div style={{ fontSize: 12, color: "rgba(250,248,244,0.25)", fontStyle: "italic", fontFamily: "DM Sans,sans-serif", padding: "8px 0" }}>No vaccines recorded yet.</div>
+          <div style={{ fontSize: 12, color: onDark.soft, fontStyle: "italic", fontFamily: "DM Sans,sans-serif", padding: "8px 0" }}>No vaccines recorded yet.</div>
         ) : vaccines.map(function(v) {
           const days = petDaysUntil(v.due)
           const overdue = days !== null && days < 0
@@ -2769,7 +2769,7 @@ function PetsSection() {
       {/* Medications */}
       <div style={{ marginBottom: 16 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-          <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(250,248,244,0.25)", fontFamily: "DM Sans,sans-serif" }}>💊 Medications</div>
+          <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: onDark.soft, fontFamily: "DM Sans,sans-serif" }}>💊 Medications</div>
           <button onClick={function() { setAddingMed(function(p){return !p}) }} style={{ background: "rgba(200,169,122,0.1)", border: "1px solid rgba(200,169,122,0.2)", borderRadius: 7, padding: "3px 10px", fontSize: 11, color: sand, fontFamily: "DM Sans,sans-serif", cursor: "pointer", fontWeight: 600 }}>+ Add</button>
         </div>
         {addingMed && (
@@ -2797,7 +2797,7 @@ function PetsSection() {
           </div>
         )}
         {medications.length === 0 && !addingMed ? (
-          <div style={{ fontSize: 12, color: "rgba(250,248,244,0.25)", fontStyle: "italic", fontFamily: "DM Sans,sans-serif", padding: "8px 0" }}>No medications recorded.</div>
+          <div style={{ fontSize: 12, color: onDark.soft, fontStyle: "italic", fontFamily: "DM Sans,sans-serif", padding: "8px 0" }}>No medications recorded.</div>
         ) : medications.map(function(m) {
           const refillDays = petDaysUntil(m.refill)
           return (
@@ -2827,18 +2827,18 @@ function PetsSection() {
       {/* Documents */}
       <div style={{ marginBottom: 16 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-          <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(250,248,244,0.25)", fontFamily: "DM Sans,sans-serif" }}>📄 Documents</div>
+          <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: onDark.soft, fontFamily: "DM Sans,sans-serif" }}>📄 Documents</div>
           <label style={{ background: "rgba(200,169,122,0.1)", border: "1px solid rgba(200,169,122,0.2)", borderRadius: 7, padding: "3px 10px", fontSize: 11, color: sand, fontFamily: "DM Sans,sans-serif", cursor: "pointer", fontWeight: 600 }}>
             + Upload
             <input ref={docInputRef} type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.heic,image/*" onChange={function(e) { handleDoc(e, activePet.id) }} style={{ display: "none" }} />
           </label>
         </div>
-        <div style={{ fontSize: 11, color: "rgba(250,248,244,0.25)", fontFamily: "DM Sans,sans-serif", marginBottom: 8 }}>Vaccine records, vet summaries, insurance — any file.</div>
+        <div style={{ fontSize: 11, color: onDark.soft, fontFamily: "DM Sans,sans-serif", marginBottom: 8 }}>Vaccine records, vet summaries, insurance — any file.</div>
         {(activePet.documents || []).length === 0 ? (
           <label style={{ display: "block", border: "1.5px dashed rgba(200,169,122,0.2)", borderRadius: 8, padding: "20px", textAlign: "center", cursor: "pointer" }}>
             <div style={{ fontSize: 24, marginBottom: 6 }}>📁</div>
-            <div style={{ fontSize: 12, color: "rgba(250,248,244,0.3)", fontFamily: "DM Sans,sans-serif" }}>Tap to upload files</div>
-            <div style={{ fontSize: 10, color: "rgba(250,248,244,0.18)", fontFamily: "DM Sans,sans-serif", marginTop: 3 }}>PDF, images, Word docs</div>
+            <div style={{ fontSize: 12, color: onDark.soft, fontFamily: "DM Sans,sans-serif" }}>Tap to upload files</div>
+            <div style={{ fontSize: 10, color: onDark.soft, fontFamily: "DM Sans,sans-serif", marginTop: 3 }}>PDF, images, Word docs</div>
             <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.heic,image/*" onChange={function(e) { handleDoc(e, activePet.id) }} style={{ display: "none" }} />
           </label>
         ) : (
@@ -2876,7 +2876,7 @@ function PetsSection() {
 
       {/* Notes */}
       <div>
-        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(250,248,244,0.25)", fontFamily: "DM Sans,sans-serif", marginBottom: 8 }}>📝 Notes</div>
+        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: onDark.soft, fontFamily: "DM Sans,sans-serif", marginBottom: 8 }}>📝 Notes</div>
         <textarea value={activePet.notes || ""} onChange={function(e) { updatePet(activePet.id, { notes: e.target.value }) }} placeholder="Vet info, allergies, special care notes…" rows={3} style={{ width: "100%", background: cardBg, border: "1px solid " + border, borderRadius: 8, padding:A.cardPadding, fontSize: 13, color: "#1a2e3d", fontFamily: "DM Sans,sans-serif", outline: "none", resize: "vertical", boxSizing: "border-box" }} />
       </div>
     </div>
@@ -3408,7 +3408,7 @@ function ExpandedPackingModal(props) {
                                   {isEditing ? (
                                     <button onClick={function(){ saveEditItem(bag,cat,i) }} style={{ background:coastal, border:"none", borderRadius:5, padding:"3px 8px", fontSize:11, color:"#fff", cursor:"pointer" }}>Save</button>
                                   ) : (
-                                    <button onClick={function(){ deleteItem(bag, cat, i) }} style={{ background:"none", border:"none", color:"rgba(250,248,244,0.15)", cursor:"pointer", fontSize:15, padding:"0 3px", lineHeight:1 }}>×</button>
+                                    <button onClick={function(){ deleteItem(bag, cat, i) }} style={{ background:"none", border:"none", color:onDark.soft, cursor:"pointer", fontSize:15, padding:"0 3px", lineHeight:1 }}>×</button>
                                   )}
                                 </div>
                               )
@@ -3428,8 +3428,8 @@ function ExpandedPackingModal(props) {
                                       <div onClick={function(){ toggleItem(bag, cat, i) }} style={{ width:20, height:20, borderRadius:4, border:"1.5px solid #5dcaa5", background:"rgba(29,158,117,0.25)", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, cursor:"pointer" }}>
                                         <span style={{ fontSize:12, color:"#5dcaa5", fontWeight:800, lineHeight:1 }}>✓</span>
                                       </div>
-                                      <span style={{ flex:1, fontSize:13, color:"rgba(250,248,244,0.25)", fontFamily:"DM Sans,sans-serif", textDecoration:"line-through" }}>{item.text}</span>
-                                      <button onClick={function(){ deleteItem(bag, cat, i) }} style={{ background:"none", border:"none", color:"rgba(250,248,244,0.1)", cursor:"pointer", fontSize:15, padding:"0 3px", lineHeight:1 }}>×</button>
+                                      <span style={{ flex:1, fontSize:13, color:onDark.soft, fontFamily:"DM Sans,sans-serif", textDecoration:"line-through" }}>{item.text}</span>
+                                      <button onClick={function(){ deleteItem(bag, cat, i) }} style={{ background:"none", border:"none", color:onDark.soft, cursor:"pointer", fontSize:15, padding:"0 3px", lineHeight:1 }}>×</button>
                                     </div>
                                   )
                                 })}
@@ -3606,7 +3606,7 @@ function TravelProfileSection() {
   return (
     <div>
       <div style={{ fontFamily:"Cormorant Garamond,serif", fontSize:22, fontWeight:600, color:warm, marginBottom:4 }}>Travel Profile</div>
-      <div style={{ fontSize:12, color:"rgba(250,248,244,0.42)", fontFamily:"DM Sans,sans-serif", marginBottom:20 }}>Loyalty numbers, travel documents and credentials — all in one place.</div>
+      <div style={{ fontSize:12, color:onDark.soft, fontFamily:"DM Sans,sans-serif", marginBottom:20 }}>Loyalty numbers, travel documents and credentials — all in one place.</div>
 
       {/* Passports */}
       <div style={{ background:cardBg, border:"1px solid "+border, borderRadius:8, padding:A.cardPadding, marginBottom:14 }}>
@@ -4027,7 +4027,7 @@ function TripsSection({ initialTripId, onTripIdConsumed, onNavigate }) {
   var muted = "rgba(250,248,244,0.42)"; var border = "rgba(26,46,61,0.1)"; var cardBg = "#f7f1e3"
   var coastal = "#7EAEB4"
   var inputStyle = { width:"100%", background:"rgba(250,242,229,0.06)", border:"1px solid rgba(200,169,122,0.25)", borderRadius:8, padding:"8px 12px", fontSize:13, color:warm, fontFamily:"DM Sans,sans-serif", outline:"none", boxSizing:"border-box" }
-  var labelStyle = { fontSize:10, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", color:"rgba(250,248,244,0.3)", fontFamily:"DM Sans,sans-serif", marginBottom:4, display:"block" }
+  var labelStyle = { fontSize:10, fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase", color:onDark.soft, fontFamily:"DM Sans,sans-serif", marginBottom:4, display:"block" }
 
   var pair = useState(function() {
     try {
@@ -5431,7 +5431,7 @@ function TripsSection({ initialTripId, onTripIdConsumed, onNavigate }) {
                   <div onClick={function(e){ e.stopPropagation() }} style={{ background:"#1a2744", borderRadius:"18px 18px 0 0", padding:20, paddingBottom:"calc(20px + env(safe-area-inset-bottom,0px))", width:"min(480px,100%)", maxHeight:"calc(88dvh - env(safe-area-inset-top,0px))", overflowY:"auto", boxSizing:"border-box" }}>
                     <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:12 }}>
                       <div style={{ fontFamily:"Cormorant Garamond,serif", fontSize:19, fontWeight:700, color:warm }}>{importSelectedTemplate ? importSelectedTemplate.name : "Import packing list"}</div>
-                      <button onClick={function(){ setImportOpen(false); setImportSelectedTemplate(null) }} style={{ background:"none", border:"none", color:"rgba(250,248,244,0.4)", cursor:"pointer", fontSize:18 }}>✕</button>
+                      <button onClick={function(){ setImportOpen(false); setImportSelectedTemplate(null) }} style={{ background:"none", border:"none", color:onDark.soft, cursor:"pointer", fontSize:18 }}>✕</button>
                     </div>
                     {!importSelectedTemplate ? (
                       <div>
@@ -5467,7 +5467,7 @@ function TripsSection({ initialTripId, onTripIdConsumed, onNavigate }) {
                   <div onClick={function(e){ e.stopPropagation() }} style={{ background:"#1a2744", borderRadius:"18px 18px 0 0", padding:20, paddingBottom:"calc(20px + env(safe-area-inset-bottom,0px))", width:"min(480px,100%)", maxHeight:"calc(88dvh - env(safe-area-inset-top,0px))", overflowY:"auto", boxSizing:"border-box" }}>
                     <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:12 }}>
                       <div style={{ fontFamily:"Cormorant Garamond,serif", fontSize:19, fontWeight:700, color:warm }}>📋 Master Packing List</div>
-                      <button onClick={function(){ setMasterLoadOpen(false) }} style={{ background:"none", border:"none", color:"rgba(250,248,244,0.4)", cursor:"pointer", fontSize:18 }}>✕</button>
+                      <button onClick={function(){ setMasterLoadOpen(false) }} style={{ background:"none", border:"none", color:onDark.soft, cursor:"pointer", fontSize:18 }}>✕</button>
                     </div>
                     <div style={{ fontSize:13, color:muted, fontFamily:"DM Sans,sans-serif", marginBottom:16 }}>This trip already has a packing list. Replace it or merge the master template into it?</div>
                     <button onClick={function(){ loadMasterTemplateInto("merge"); setMasterLoadOpen(false) }} style={{ width:"100%", background:"rgba(160,122,181,0.15)", border:"1px solid rgba(160,122,181,0.3)", borderRadius:10, padding:"10px 14px", color:"#a07ab5", fontSize:13, fontWeight:600, fontFamily:"DM Sans,sans-serif", cursor:"pointer", marginBottom:8 }}>Merge with current list</button>
@@ -5487,7 +5487,7 @@ function TripsSection({ initialTripId, onTripIdConsumed, onNavigate }) {
                   <div onClick={function(e){ e.stopPropagation() }} style={{ background:"#1a2744", borderRadius:"18px 18px 0 0", padding:20, paddingBottom:"calc(20px + env(safe-area-inset-bottom,0px))", width:"min(560px,100%)", maxHeight:"calc(88dvh - env(safe-area-inset-top,0px))", overflowY:"auto", boxSizing:"border-box" }}>
                     <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:12 }}>
                       <div style={{ fontFamily:"Cormorant Garamond,serif", fontSize:19, fontWeight:700, color:warm }}>✏️ Edit Master Packing List</div>
-                      <button onClick={function(){ setMasterEditOpen(false) }} style={{ background:"none", border:"none", color:"rgba(250,248,244,0.4)", cursor:"pointer", fontSize:18 }}>✕</button>
+                      <button onClick={function(){ setMasterEditOpen(false) }} style={{ background:"none", border:"none", color:onDark.soft, cursor:"pointer", fontSize:18 }}>✕</button>
                     </div>
                     <div style={{ fontSize:13, color:muted, fontFamily:"DM Sans,sans-serif", marginBottom:16 }}>Changes here update the template for every future trip — they don't touch any trip's current packing list.</div>
                     <div className="af-card-grid-2" style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12, marginBottom:12 }}>
@@ -5985,7 +5985,7 @@ function TripsSection({ initialTripId, onTripIdConsumed, onNavigate }) {
                 {detailTrip.destination && <div style={{ fontSize:13, color:muted, fontFamily:"DM Sans,sans-serif", marginTop:2 }}>{detailTrip.destination}</div>}
               </div>
             </div>
-            <button onClick={function(){ setManageOpen(true) }} title="Customize cards" data-testid={vc ? "trip-customize" : undefined} style={vc ? { background:"transparent", border:"1px solid rgba(242,234,216,0.35)", borderRadius:999, padding:"6px 12px", fontSize:12, fontWeight:700, color:"#F2EAD8", fontFamily:"DM Sans,sans-serif", cursor:"pointer", flexShrink:0, whiteSpace:"nowrap" } : { background:"rgba(250,242,229,0.06)", border:"1px solid rgba(250,242,229,0.15)", borderRadius:8, padding:"6px 10px", fontSize:14, color:"#1a2e3d", cursor:"pointer", flexShrink:0 }}>{vc ? "Customize" : "⋮"}</button>
+            <button onClick={function(){ setManageOpen(true) }} title="Customize cards" data-testid={vc ? "trip-customize" : undefined} style={vc ? { background:"transparent", border:"1px solid rgba(242,234,216,0.35)", borderRadius:999, padding:"6px 12px", fontSize:12, fontWeight:700, color:"#F2EAD8", fontFamily:"DM Sans,sans-serif", cursor:"pointer", flexShrink:0, whiteSpace:"nowrap" } : { background:"rgba(250,242,229,0.06)", border:"1px solid rgba(250,242,229,0.15)", borderRadius:8, padding:"6px 10px", fontSize:14, color:onDark.soft, cursor:"pointer", flexShrink:0 }}>{vc ? "Customize" : "⋮"}</button>
           </div>
           <div style={{ display:"flex", alignItems:"center", flexWrap:"wrap", gap:8, marginBottom:12 }}>
             {(detailTrip.startDate || detailTrip.endDate) && (
@@ -6012,7 +6012,7 @@ function TripsSection({ initialTripId, onTripIdConsumed, onNavigate }) {
           <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:14 }}>
             <button onClick={function(){ addReservation(); setActiveTripCard("reservations") }} style={{ background:"rgba(142,142,181,0.12)", border:"1px solid rgba(142,142,181,0.3)", borderRadius:8, padding:"7px 12px", fontSize:12, color:"#8e8eb5", fontFamily:"DM Sans,sans-serif", cursor:"pointer", fontWeight:600 }}>＋ Reservation</button>
             <button onClick={function(){ setActiveTripCard("itinerary") }} style={{ background:"rgba(217,138,110,0.12)", border:"1px solid rgba(217,138,110,0.3)", borderRadius:8, padding:"7px 12px", fontSize:12, color:"#d98a6e", fontFamily:"DM Sans,sans-serif", cursor:"pointer", fontWeight:600 }}>＋ Itinerary item</button>
-            <button onClick={function(){ setActiveTripCard("packing") }} style={{ background:"rgba(160,122,181,0.12)", border:"1px solid rgba(160,122,181,0.3)", borderRadius:8, padding:"7px 12px", fontSize:12, color:"#a07ab5", fontFamily:"DM Sans,sans-serif", cursor:"pointer", fontWeight:600 }}>📦 Packing</button>
+            <button onClick={function(){ setActiveTripCard("packing") }} style={{ background:"rgba(160,122,181,0.12)", border:"1px solid rgba(160,122,181,0.3)", borderRadius:8, padding:"7px 12px", fontSize:12, color:onDark.mid, fontFamily:"DM Sans,sans-serif", cursor:"pointer", fontWeight:600 }}>📦 Packing</button>
             <button onClick={function(){ openEdit(detailTrip) }} style={{ background:"rgba(200,169,122,0.12)", border:"1px solid rgba(200,169,122,0.3)", borderRadius:8, padding:"7px 12px", fontSize:12, color:sand, fontFamily:"DM Sans,sans-serif", cursor:"pointer", fontWeight:600 }}>✏️ Edit trip info</button>
           </div>
 
@@ -6061,7 +6061,7 @@ function TripsSection({ initialTripId, onTripIdConsumed, onNavigate }) {
             return (
               <div key={sec} style={{ marginBottom:18 }}>
                 <div style={{ padding:"0 0 8px" }}>
-                  <span style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:"#4a6275", fontFamily:"DM Sans,sans-serif" }}>{TRIP_DETAIL_SECTION_LABELS[sec]}</span>
+                  <span style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:onDark.soft, fontFamily:"DM Sans,sans-serif" }}>{TRIP_DETAIL_SECTION_LABELS[sec]}</span>
                 </div>
                 <div className={vc ? "af-trip-detail-grid-rd" : "af-trip-detail-grid"} style={vc ? { display:"grid", gap:12, gridTemplateColumns:"repeat(auto-fill, minmax(min(100%, 220px), 1fr))", gridAutoRows:"1fr" } : { display:"grid", gap:12 }}>
                   {idsInSection.map(function(id) {
@@ -6274,7 +6274,7 @@ function TripsSection({ initialTripId, onTripIdConsumed, onNavigate }) {
           <div onClick={function(e){ e.stopPropagation() }} style={{ background:"#1a2744", borderRadius:"18px 18px 0 0", padding:20, paddingBottom:"calc(20px + env(safe-area-inset-bottom,0px))", width:"min(480px,100%)", maxHeight:"calc(88dvh - env(safe-area-inset-top,0px))", overflowY:"auto", boxSizing:"border-box" }}>
             <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:12 }}>
               <div style={{ fontFamily:"Cormorant Garamond,serif", fontSize:19, fontWeight:700, color:warm }}>{formTrip.id ? "Edit trip" : "Add trip"}</div>
-              <button onClick={closeForm} style={{ background:"none", border:"none", color:"rgba(250,248,244,0.4)", cursor:"pointer", fontSize:18 }}>✕</button>
+              <button onClick={closeForm} style={{ background:"none", border:"none", color:onDark.soft, cursor:"pointer", fontSize:18 }}>✕</button>
             </div>
 
             <label style={labelStyle}>Icon</label>
@@ -6328,7 +6328,7 @@ function TripsSection({ initialTripId, onTripIdConsumed, onNavigate }) {
           <div onClick={function(e){ e.stopPropagation() }} style={{ background:"#1a2744", borderRadius:"18px 18px 0 0", padding:20, paddingBottom:"calc(20px + env(safe-area-inset-bottom,0px))", width:"min(480px,100%)", maxHeight:"calc(88dvh - env(safe-area-inset-top,0px))", overflowY:"auto", boxSizing:"border-box" }}>
             <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:12 }}>
               <div style={{ fontFamily:"Cormorant Garamond,serif", fontSize:19, fontWeight:700, color:warm }}>Customize cards</div>
-              <button onClick={function(){ setManageOpen(false) }} style={{ background:"none", border:"none", color:"rgba(250,248,244,0.4)", cursor:"pointer", fontSize:18 }}>✕</button>
+              <button onClick={function(){ setManageOpen(false) }} style={{ background:"none", border:"none", color:onDark.soft, cursor:"pointer", fontSize:18 }}>✕</button>
             </div>
 
             <label style={labelStyle}>Visible cards</label>
@@ -6346,10 +6346,10 @@ function TripsSection({ initialTripId, onTripIdConsumed, onNavigate }) {
                     onDragEnd={onCardDragEnd}
                     onDragLeave={function(){ if (dragOverCardIdx === idx) setDragOverCardIdx(null) }}
                     style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 12px", marginBottom:6, background:isDragOver?"rgba(200,169,122,0.12)":"rgba(250,242,229,0.04)", border:"1px solid "+meta.accent+"33", borderLeft:isDragOver?"3px solid #c8a97a":"3px solid "+meta.accent+"55", borderRadius:10, transition:"background 0.08s", opacity:dragFromCard.current===idx?0.3:1, cursor:"grab" }}>
-                    <span style={{ fontSize:13, color:"rgba(250,248,244,0.25)", flexShrink:0, lineHeight:1 }}>⋮⋮</span>
+                    <span style={{ fontSize:13, color:onDark.soft, flexShrink:0, lineHeight:1 }}>⋮⋮</span>
                     <span style={{ fontSize:16, flexShrink:0 }}>{meta.icon}</span>
                     <span style={{ flex:1, fontSize:13, fontFamily:"DM Sans,sans-serif", color:warm }}>{meta.title}</span>
-                    <button onClick={function(){ toggleCardVisible(id) }} style={{ background:"none", border:"none", cursor:"pointer", fontSize:15, color:"rgba(250,248,244,0.4)", padding:"2px 4px", flexShrink:0 }} title={"Hide "+meta.title}>👁️</button>
+                    <button onClick={function(){ toggleCardVisible(id) }} style={{ background:"none", border:"none", cursor:"pointer", fontSize:15, color:onDark.soft, padding:"2px 4px", flexShrink:0 }} title={"Hide "+meta.title}>👁️</button>
                   </div>
                 )
               })}
@@ -6364,7 +6364,7 @@ function TripsSection({ initialTripId, onTripIdConsumed, onNavigate }) {
                   return (
                     <div key={id} style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 12px", marginBottom:6, background:"rgba(250,242,229,0.02)", border:"1px solid rgba(250,242,229,0.08)", borderRadius:10 }}>
                       <span style={{ fontSize:16, flexShrink:0, opacity:0.4 }}>{meta.icon}</span>
-                      <span style={{ flex:1, fontSize:13, fontFamily:"DM Sans,sans-serif", color:"rgba(250,248,244,0.35)" }}>{meta.title}</span>
+                      <span style={{ flex:1, fontSize:13, fontFamily:"DM Sans,sans-serif", color:onDark.soft }}>{meta.title}</span>
                       <button onClick={function(){ toggleCardVisible(id) }} style={{ background:"rgba(200,169,122,0.1)", border:"1px solid rgba(200,169,122,0.25)", borderRadius:8, padding:"4px 10px", fontSize:11, color:sand, fontFamily:"DM Sans,sans-serif", cursor:"pointer", fontWeight:600 }}>Show</button>
                     </div>
                   )
@@ -6424,23 +6424,23 @@ function CModal(props) {
     React.createElement("div",{style:{background:"#2E486B",border:"0.5px solid rgba(250,242,229,0.1)",borderRadius:14,padding:"1.25rem 1.5rem",width:"min(480px,calc(100vw - 68px - 2rem))",maxHeight:"85dvh",overflowY:"auto",WebkitOverflowScrolling:"touch"},onClick:function(e){e.stopPropagation();}},
       React.createElement("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:"1rem"}},
         React.createElement("span",{style:{color:CAREER_MODAL_TEXT,fontSize:15,fontWeight:600}},props.title),
-        React.createElement("button",{onClick:props.onClose,style:{background:"none",border:"none",color:"rgba(250,248,244,0.4)",cursor:"pointer",fontSize:18}},"✕")),
+        React.createElement("button",{onClick:props.onClose,style:{background:"none",border:"none",color:onDark.soft,cursor:"pointer",fontSize:18}},"✕")),
       props.children))
 }
 var C_INP_STYLE = {width:"100%",background:"#f7f1e3",border:"1px solid rgba(26,46,61,0.2)",borderRadius:8,padding:"0.5rem 0.7rem",color:"#1a2e3d",WebkitTextFillColor:"#1a2e3d",caretColor:CAREER_GOLD,fontSize:13,fontFamily:"inherit",outline:"none",boxSizing:"border-box"}
 function CInput(props) {
   return React.createElement("div",{style:{marginBottom:"0.7rem"}},
-    props.label&&React.createElement("label",{style:{display:"block",fontSize:11,color:"rgba(250,248,244,0.4)",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}},props.label),
+    props.label&&React.createElement("label",{style:{display:"block",fontSize:11,color:onDark.soft,textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}},props.label),
     React.createElement("input",{type:props.type||"text",value:props.value,onChange:function(e){props.onChange(e.target.value);},placeholder:props.placeholder,style:C_INP_STYLE}))
 }
 function CTextarea(props) {
   return React.createElement("div",{style:{marginBottom:"0.7rem"}},
-    props.label&&React.createElement("label",{style:{display:"block",fontSize:11,color:"rgba(250,248,244,0.4)",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}},props.label),
+    props.label&&React.createElement("label",{style:{display:"block",fontSize:11,color:onDark.soft,textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}},props.label),
     React.createElement("textarea",{value:props.value,onChange:function(e){props.onChange(e.target.value);},placeholder:props.placeholder,rows:props.rows||4,style:Object.assign({},C_INP_STYLE,{resize:"vertical"})}))
 }
 function CSelect(props) {
   return React.createElement("div",{style:{marginBottom:"0.7rem"}},
-    props.label&&React.createElement("label",{style:{display:"block",fontSize:11,color:"rgba(250,248,244,0.4)",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}},props.label),
+    props.label&&React.createElement("label",{style:{display:"block",fontSize:11,color:onDark.soft,textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}},props.label),
     React.createElement("select",{value:props.value,onChange:function(e){props.onChange(e.target.value);},style:{width:"100%",WebkitAppearance:"none",appearance:"none",background:"#f7f1e3",border:"1px solid rgba(26,46,61,0.2)",borderRadius:8,padding:"0.5rem 0.7rem",color:"#1a2e3d",fontSize:13,fontFamily:"inherit",outline:"none",boxSizing:"border-box"}},
       props.options.map(function(o){return React.createElement("option",{key:o.value,value:o.value},o.label);})))
 }
@@ -7077,7 +7077,7 @@ function CareerSection() {
         !vc&&React.createElement("div",{style:{fontFamily:"Cormorant Garamond,serif",fontSize:22,fontWeight:600,color:CAREER_MODAL_TEXT}},"Career"),
         React.createElement("button",{onClick:function(){setAddingPerson(true);},style:{fontSize:12,color:CAREER_GOLD,background:"rgba(200,169,122,0.08)",border:"0.5px solid rgba(200,169,122,0.28)",borderRadius:7,padding:"5px 12px",cursor:"pointer",fontFamily:"DM Sans,sans-serif"}},"\u002B Add person")
       ),
-      !vc&&React.createElement("p",{style:{fontSize:12,color:"rgba(250,248,244,0.4)",fontFamily:"DM Sans,sans-serif",marginBottom:18,marginTop:2}},"Tap a card to open"),
+      !vc&&React.createElement("p",{style:{fontSize:12,color:onDark.soft,fontFamily:"DM Sans,sans-serif",marginBottom:18,marginTop:2}},"Tap a card to open"),
       React.createElement("div",{style:{display:"flex",flexDirection:"column",gap:12}},
         people.map(function(p,i){
           var stats=getStats(p.id);
@@ -7086,7 +7086,7 @@ function CareerSection() {
             // person header
             React.createElement("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:12}},
               React.createElement("div",{style:{display:"flex",alignItems:"center",gap:10}},
-                React.createElement("div",{style:{width:34,height:34,borderRadius:"50%",background:p.color||CAREER_GOLD,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:600,color:CAREER_NAVY,flexShrink:0}},initials),
+                React.createElement("div",{style:{width:34,height:34,borderRadius:"50%",background:p.color||CAREER_GOLD,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:600,color:onDark.text,flexShrink:0}},initials),
                 React.createElement("span",{style:{fontSize:14,fontWeight:500,color:CAREER_WHITE}},p.name)
               ),
               vc?React.createElement("span",{style:{display:"inline-flex",transform:"rotate(-90deg)",flexShrink:0}},React.createElement(RdChevron,{color:"#1a2e3d"})):React.createElement("span",{style:{fontSize:11,color:"#4a6275"}},">")
@@ -7123,8 +7123,8 @@ function CareerSection() {
         }),
         // add card
         React.createElement("div",{onClick:function(){setAddingPerson(true);},style:{background:"rgba(250,242,229,0.02)",border:"0.5px dashed rgba(250,242,229,0.15)",borderRadius:8,minHeight:60,display:"flex",alignItems:"center",justifyContent:"center",gap:8,cursor:"pointer"}},
-          React.createElement("span",{style:{fontSize:18,color:"rgba(250,248,244,0.4)"}},"+"),
-          React.createElement("span",{style:{fontSize:12,color:"rgba(250,248,244,0.4)",fontFamily:"DM Sans,sans-serif"}},"Add person")
+          React.createElement("span",{style:{fontSize:18,color:onDark.soft}},"+"),
+          React.createElement("span",{style:{fontSize:12,color:onDark.soft,fontFamily:"DM Sans,sans-serif"}},"Add person")
         )
       ),
       addingPerson&&React.createElement(HModal,{title:"Add person",onClose:function(){setAddingPerson(false);setNewPersonName("");}},
@@ -7146,12 +7146,12 @@ function CareerSection() {
       React.createElement("button",{onClick:function(){setDetail(null);},style:{background:"rgba(250,242,229,0.06)",border:"0.5px solid rgba(250,242,229,0.1)",borderRadius:8,padding:"5px 10px",fontSize:12,color:"rgba(250,248,244,0.5)",cursor:"pointer",fontFamily:"DM Sans,sans-serif"}},"\u2190 All"),
       React.createElement("div",{style:{width:28,height:28,borderRadius:"50%",background:person.color||CAREER_GOLD,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:600,color:CAREER_NAVY,flexShrink:0}},initials),
       React.createElement("span",{style:{fontSize:15,fontWeight:500,color:CAREER_MODAL_TEXT,flex:1}},person.name),
-      personIdx>0&&React.createElement("button",{onClick:function(){removePerson(personIdx);},style:{background:"none",border:"none",fontSize:12,color:"rgba(250,248,244,0.25)",cursor:"pointer",fontFamily:"DM Sans,sans-serif"}},"Remove")
+      personIdx>0&&React.createElement("button",{onClick:function(){removePerson(personIdx);},style:{background:"none",border:"none",fontSize:12,color:onDark.soft,cursor:"pointer",fontFamily:"DM Sans,sans-serif"}},"Remove")
     ),
     // subtabs \u2014 this bar sits on the vault's dark navy page chrome, not a card, so it keeps light text
     React.createElement("div",{style:{display:"flex",borderBottom:"0.5px solid rgba(250,242,229,0.08)",background:"rgba(0,0,0,0.15)",overflowX:"auto",flexShrink:0}},
       C_TABS.map(function(t){
-        return React.createElement("button",{key:t.id,onClick:function(){setDetail(function(d){return Object.assign({},d,{tab:t.id});});},style:{padding:"0.55rem 0.85rem",fontSize:12,background:"none",border:"none",borderBottom:t.id===detail.tab?"2px solid rgba(250,248,244,0.5)":"2px solid transparent",color:t.id===detail.tab?CAREER_MODAL_TEXT:"rgba(250,248,244,0.4)",cursor:"pointer",whiteSpace:"nowrap",fontFamily:"inherit"}},t.label)
+        return React.createElement("button",{key:t.id,onClick:function(){setDetail(function(d){return Object.assign({},d,{tab:t.id});});},style:{padding:"0.55rem 0.85rem",fontSize:12,background:"none",border:"none",borderBottom:t.id===detail.tab?"2px solid rgba(250,248,244,0.5)":"2px solid transparent",color:t.id===detail.tab?CAREER_MODAL_TEXT:onDark.soft,cursor:"pointer",whiteSpace:"nowrap",fontFamily:"inherit"}},t.label)
       })),
     React.createElement("div",{style:{flex:1,overflowY:"auto",padding:"1rem 0",display:"flex",flexDirection:"column",gap:"0.9rem"}},
       detail.tab==="resume" && React.createElement(CResumeTab,tp),
@@ -7333,14 +7333,14 @@ function HItemRow(props) {
 function HModal(props) {
   return React.createElement("div",{style:{position:"fixed",top:0,left:REDESIGN?0:68,right:0,bottom:0,background:"rgba(0,0,0,0.7)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:9999,padding:"env(safe-area-inset-top,1rem) 1rem env(safe-area-inset-bottom,1rem)",overflowY:"auto",WebkitOverflowScrolling:"touch"},onClick:props.onClose},
     React.createElement("div",{style:{background:"#2E486B",border:"0.5px solid rgba(250,242,229,0.1)",borderRadius:14,padding:"1.25rem 1.5rem",width:"min(480px,calc(100vw - 68px - 2rem))",maxHeight:"calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 2rem)",overflowY:"auto",WebkitOverflowScrolling:"touch"},onClick:function(e){e.stopPropagation();}},
-      React.createElement("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:"1rem"}},React.createElement("span",{style:REDESIGN?{color:HMODAL_TEXT,fontFamily:"'Playfair Display', Georgia, serif",fontSize:22,fontWeight:700,lineHeight:1.2}:{color:HMODAL_TEXT,fontSize:15,fontWeight:500}},props.title),React.createElement("button",{onClick:props.onClose,style:{background:"none",border:"none",color:"rgba(250,248,244,0.4)",cursor:"pointer",fontSize:18}},"✕")),
+      React.createElement("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:"1rem"}},React.createElement("span",{style:REDESIGN?{color:HMODAL_TEXT,fontFamily:"'Playfair Display', Georgia, serif",fontSize:22,fontWeight:700,lineHeight:1.2}:{color:HMODAL_TEXT,fontSize:15,fontWeight:500}},props.title),React.createElement("button",{onClick:props.onClose,style:{background:"none",border:"none",color:onDark.soft,cursor:"pointer",fontSize:18}},"✕")),
       props.children
     )
   );
 }
 function HInput(props) {
   return React.createElement("div",{style:{marginBottom:"0.75rem"}},
-    props.label&&React.createElement("label",{style:{display:"block",fontSize:11,color:"rgba(250,248,244,0.4)",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}},props.label),
+    props.label&&React.createElement("label",{style:{display:"block",fontSize:11,color:onDark.soft,textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}},props.label),
     // New look: date fields can't run past the sheet's edge at 390px (iOS gives
     // them an intrinsic width unless appearance is reset and they may shrink),
     // and 16px text so iOS doesn't zoom into the field.
@@ -7349,13 +7349,13 @@ function HInput(props) {
 }
 function HTextarea(props) {
   return React.createElement("div",{style:{marginBottom:"0.75rem"}},
-    props.label&&React.createElement("label",{style:{display:"block",fontSize:11,color:"rgba(250,248,244,0.4)",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}},props.label),
+    props.label&&React.createElement("label",{style:{display:"block",fontSize:11,color:onDark.soft,textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}},props.label),
     React.createElement("textarea",{value:props.value,onChange:function(e){props.onChange(e.target.value);},placeholder:props.placeholder,rows:props.rows||4,style:{width:"100%",background:"#f7f1e3",border:"1px solid rgba(26,46,61,0.2)",borderRadius:8,padding:"0.55rem 0.75rem",color:"#1a2e3d",fontSize:13,fontFamily:"inherit",outline:"none",resize:"vertical",boxSizing:"border-box"}})
   );
 }
 function HSelect(props) {
   return React.createElement("div",{style:{marginBottom:"0.75rem"}},
-    props.label&&React.createElement("label",{style:{display:"block",fontSize:11,color:"rgba(250,248,244,0.4)",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}},props.label),
+    props.label&&React.createElement("label",{style:{display:"block",fontSize:11,color:onDark.soft,textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}},props.label),
     // appearance:none — native <select> chrome doesn't reliably honor custom
     // background/color cross-browser, which is what made this field invisible
     // against the dark modal.
@@ -7394,13 +7394,13 @@ function HTimePicker(props) {
   var selStyle={WebkitAppearance:"none",appearance:"none",background:"#f7f1e3",border:"1px solid rgba(26,46,61,0.2)",borderRadius:7,padding:"0.48rem 0.4rem",color:"#1a2e3d",fontSize:13,fontFamily:"inherit",outline:"none",cursor:"pointer"};
 
   return React.createElement("div",{style:{marginBottom:"0.75rem"}},
-    React.createElement("label",{style:{display:"block",fontSize:11,color:"rgba(250,248,244,0.4)",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}},label),
+    React.createElement("label",{style:{display:"block",fontSize:11,color:onDark.soft,textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}},label),
     React.createElement("div",{style:{display:"flex",gap:6,alignItems:"center"}},
       React.createElement("select",{value:p.h,onChange:function(e){onChange(compose(e.target.value,p.m,p.ampm));},style:Object.assign({},selStyle,{flex:1})},
         React.createElement("option",{value:""},"--"),
         HOURS.map(function(h){return React.createElement("option",{key:h,value:h},h);})
       ),
-      React.createElement("span",{style:{color:"rgba(250,248,244,0.4)",fontWeight:700,fontSize:14}},":"),
+      React.createElement("span",{style:{color:onDark.soft,fontWeight:700,fontSize:14}},":"),
       React.createElement("select",{value:p.m,onChange:function(e){if(p.h)onChange(compose(p.h,e.target.value,p.ampm));},style:Object.assign({},selStyle,{flex:1})},
         MINS.map(function(m){return React.createElement("option",{key:m,value:m},m);})
       ),
@@ -7408,7 +7408,7 @@ function HTimePicker(props) {
         React.createElement("option",{value:"AM"},"AM"),
         React.createElement("option",{value:"PM"},"PM")
       ),
-      value&&React.createElement("button",{onClick:function(){onChange("");},style:{background:"none",border:"none",color:"rgba(250,248,244,0.3)",cursor:"pointer",fontSize:14,padding:"0 4px",fontFamily:"inherit"}},"✕")
+      value&&React.createElement("button",{onClick:function(){onChange("");},style:{background:"none",border:"none",color:onDark.soft,cursor:"pointer",fontSize:14,padding:"0 4px",fontFamily:"inherit"}},"✕")
     )
   );
 }
@@ -7821,7 +7821,7 @@ function HPersonCard(props) {
     // header
     React.createElement("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between"}},
       React.createElement("div",{style:{display:"flex",alignItems:"center",gap:10}},
-        React.createElement("div",{style:{width:34,height:34,borderRadius:"50%",background:p.color||HGOLD,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:600,color:HNAVY,flexShrink:0}},initials),
+        React.createElement("div",{style:{width:34,height:34,borderRadius:"50%",background:p.color||HGOLD,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:600,color:onDark.text,flexShrink:0}},initials),
         React.createElement("span",{style:{fontSize:14,fontWeight:500,color:HWHITE}},p.name)
       ),
       vc?React.createElement("span",{style:{display:"inline-flex",transform:"rotate(-90deg)",flexShrink:0}},React.createElement(RdChevron,{color:"#1a2e3d"})):React.createElement("span",{style:{fontSize:11,color:"#4a6275"}},">")
@@ -7992,7 +7992,7 @@ function HealthSection() {
         !vc&&React.createElement("div",{style:{fontFamily:"Cormorant Garamond,serif",fontSize:22,fontWeight:600,color:HMODAL_TEXT}},"Health"),
         React.createElement("button",{onClick:function(){setAddingPerson(true);},style:{fontSize:12,color:HGOLD,background:"rgba(200,169,122,0.08)",border:"0.5px solid rgba(200,169,122,0.28)",borderRadius:7,padding:"5px 12px",cursor:"pointer",fontFamily:"DM Sans,sans-serif"}},"\u002B Add person")
       ),
-      !vc&&React.createElement("p",{style:{fontSize:12,color:"rgba(250,248,244,0.4)",fontFamily:"DM Sans,sans-serif",marginBottom:18,marginTop:2}},"Tap a card to view details"),
+      !vc&&React.createElement("p",{style:{fontSize:12,color:onDark.soft,fontFamily:"DM Sans,sans-serif",marginBottom:18,marginTop:2}},"Tap a card to view details"),
       // Responsive person card grid — single column on phones (was fixed 2-col and cut off on mobile)
       React.createElement("div",{style:{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(240px, 1fr))",gap:12}},
         people.map(function(p){
@@ -8000,8 +8000,8 @@ function HealthSection() {
         }),
         // add card
         React.createElement("div",{onClick:function(){setAddingPerson(true);},style:{background:"rgba(250,242,229,0.02)",border:"0.5px dashed rgba(250,242,229,0.15)",borderRadius:8,minHeight:140,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:6,cursor:"pointer"}},
-          React.createElement("span",{style:{fontSize:22,color:"rgba(250,248,244,0.4)"}},"+"),
-          React.createElement("span",{style:{fontSize:12,color:"rgba(250,248,244,0.4)",fontFamily:"DM Sans,sans-serif"}},"Add person")
+          React.createElement("span",{style:{fontSize:22,color:onDark.soft}},"+"),
+          React.createElement("span",{style:{fontSize:12,color:onDark.soft,fontFamily:"DM Sans,sans-serif"}},"Add person")
         )
       ),
       addingPerson&&React.createElement(HModal,{title:"Add person",onClose:function(){setAddingPerson(false);setNewPersonName("");}},
@@ -8025,10 +8025,10 @@ function HealthSection() {
       React.createElement("span",{style:{fontSize:15,fontWeight:500,color:HMODAL_TEXT,flex:1}},person.name),
       // maternal link pill — show on non-"You" people when the first person exists
       people.length>1&&people.indexOf(person)>0&&React.createElement("div",{style:{position:"relative"}},
-        React.createElement("button",{onClick:function(){setDetail(function(d){return Object.assign({},d,{showLink:!d.showLink});});},title:"Link family history",style:{fontSize:11,color:"rgba(250,248,244,0.4)",background:"rgba(250,242,229,0.06)",border:"0.5px solid rgba(250,242,229,0.1)",borderRadius:7,padding:"4px 9px",cursor:"pointer",fontFamily:"DM Sans,sans-serif"}},"🔗 Hx link"),
+        React.createElement("button",{onClick:function(){setDetail(function(d){return Object.assign({},d,{showLink:!d.showLink});});},title:"Link family history",style:{fontSize:11,color:onDark.soft,background:"rgba(250,242,229,0.06)",border:"0.5px solid rgba(250,242,229,0.1)",borderRadius:7,padding:"4px 9px",cursor:"pointer",fontFamily:"DM Sans,sans-serif"}},"🔗 Hx link"),
         detail.showLink&&React.createElement("div",{style:{position:"absolute",right:0,top:"calc(100% + 4px)",background:"#2E486B",border:"0.5px solid rgba(250,242,229,0.1)",borderRadius:10,padding:"0.75rem",zIndex:99,minWidth:220,boxShadow:"0 8px 32px rgba(0,0,0,0.4)"}},
           React.createElement("p",{style:{fontSize:12,color:HMODAL_TEXT,fontWeight:500,marginBottom:4}},"Inherit family history from:"),
-          React.createElement("p",{style:{fontSize:11,color:"rgba(250,248,244,0.4)",marginBottom:10,lineHeight:1.5}},"Their history becomes this person's maternal side. Updates automatically."),
+          React.createElement("p",{style:{fontSize:11,color:onDark.soft,marginBottom:10,lineHeight:1.5}},"Their history becomes this person's maternal side. Updates automatically."),
           React.createElement("div",{style:{display:"flex",flexDirection:"column",gap:6}},
             React.createElement("button",{onClick:function(){var next=Object.assign({},health);if(!next[person.id])next[person.id]={};next[person.id].maternalSourceId=null;setHealth(next);setDetail(function(d){return Object.assign({},d,{showLink:false});});},style:{fontSize:11,padding:"5px 10px",borderRadius:6,background:(!health[person.id]||!health[person.id].maternalSourceId)?"rgba(200,169,122,0.15)":"transparent",border:"0.5px solid rgba(250,242,229,0.1)",color:HGOLD,cursor:"pointer",fontFamily:"inherit",textAlign:"left"}},"None (use own entries)"),
             people.filter(function(p){return p.id!==person.id;}).map(function(p){
@@ -8038,11 +8038,11 @@ function HealthSection() {
           )
         )
       ),
-      people.indexOf(person)>0&&React.createElement("button",{onClick:function(){removePerson(person.id);},style:{background:"none",border:"none",fontSize:12,color:"rgba(250,248,244,0.4)",cursor:"pointer",fontFamily:"DM Sans,sans-serif"}},"Remove")
+      people.indexOf(person)>0&&React.createElement("button",{onClick:function(){removePerson(person.id);},style:{background:"none",border:"none",fontSize:12,color:onDark.soft,cursor:"pointer",fontFamily:"DM Sans,sans-serif"}},"Remove")
     ),
     // subtabs
     React.createElement("div",{style:{display:"flex",borderBottom:"0.5px solid rgba(250,242,229,0.08)",background:"rgba(0,0,0,0.15)",overflowX:"auto",flexShrink:0,marginBottom:0}},
-      H_TABS.map(function(t){return React.createElement("button",{key:t.id,onClick:function(){setDetail(function(d){return Object.assign({},d,{tab:t.id});});},style:{padding:"0.55rem 0.85rem",fontSize:12,background:"none",border:"none",borderBottom:t.id===detail.tab?"2px solid rgba(250,248,244,0.5)":"2px solid transparent",color:t.id===detail.tab?HMODAL_TEXT:"rgba(250,248,244,0.4)",cursor:"pointer",whiteSpace:"nowrap",fontFamily:"inherit"}},t.label);})
+      H_TABS.map(function(t){return React.createElement("button",{key:t.id,onClick:function(){setDetail(function(d){return Object.assign({},d,{tab:t.id});});},style:{padding:"0.55rem 0.85rem",fontSize:12,background:"none",border:"none",borderBottom:t.id===detail.tab?"2px solid rgba(250,248,244,0.5)":"2px solid transparent",color:t.id===detail.tab?HMODAL_TEXT:onDark.soft,cursor:"pointer",whiteSpace:"nowrap",fontFamily:"inherit"}},t.label);})
     ),
     React.createElement("div",{style:{flex:1,overflowY:"auto",padding:"1rem 0",display:"flex",flexDirection:"column",gap:"0.9rem"}},
       detail.tab==="history"   &&React.createElement(HHistoryTab,  tp),
@@ -8320,7 +8320,7 @@ function HouseFileSection() {
     React.createElement("div",{style:{display:"flex",gap:6,flexWrap:"wrap",marginBottom:16}},
       HF_CATS.map(function(c){
         var count=cards.filter(function(r){return r.catId===c.id;}).length;
-        return React.createElement("button",{key:c.id,onClick:function(){setActiveCat(c.id);},style:{display:"flex",alignItems:"center",gap:5,padding:"5px 11px",fontSize:12,borderRadius:20,border:"0.5px solid "+(activeCat===c.id?"rgba(200,169,122,0.45)":"rgba(250,242,229,0.1)"),background:activeCat===c.id?"rgba(200,169,122,0.12)":"rgba(250,242,229,0.03)",color:activeCat===c.id?HGOLD:"rgba(250,248,244,0.45)",cursor:"pointer",fontFamily:"DM Sans,sans-serif"}},
+        return React.createElement("button",{key:c.id,onClick:function(){setActiveCat(c.id);},style:{display:"flex",alignItems:"center",gap:5,padding:"5px 11px",fontSize:12,borderRadius:20,border:"0.5px solid "+(activeCat===c.id?"rgba(200,169,122,0.45)":"rgba(250,242,229,0.1)"),background:activeCat===c.id?"rgba(200,169,122,0.12)":"rgba(250,242,229,0.03)",color:activeCat===c.id?HGOLD:onDark.soft,cursor:"pointer",fontFamily:"DM Sans,sans-serif"}},
           React.createElement("span",null,c.emoji),
           React.createElement("span",null,c.label),
           count>0&&React.createElement("span",{style:{fontSize:10,background:"rgba(200,169,122,0.2)",color:HGOLD,borderRadius:10,padding:"0 5px",lineHeight:"16px"}},count)
@@ -8328,10 +8328,10 @@ function HouseFileSection() {
       })
     ),
     // category description
-    React.createElement("p",{style:{fontSize:12,color:"rgba(250,248,244,0.3)",fontFamily:"DM Sans,sans-serif",marginBottom:14,marginTop:-6}},cat.desc),
+    React.createElement("p",{style:{fontSize:12,color:onDark.soft,fontFamily:"DM Sans,sans-serif",marginBottom:14,marginTop:-6}},cat.desc),
     // cards in active category
     catCards.length===0
-      ? React.createElement("div",{style:{textAlign:"center",padding:"36px 20px",color:"rgba(250,248,244,0.28)",fontSize:13,fontFamily:"DM Sans,sans-serif",background:SURF2,border:"0.5px dashed rgba(250,242,229,0.1)",borderRadius:12}},
+      ? React.createElement("div",{style:{textAlign:"center",padding:"36px 20px",color:onDark.soft,fontSize:13,fontFamily:"DM Sans,sans-serif",background:SURF2,border:"0.5px dashed rgba(250,242,229,0.1)",borderRadius:12}},
           React.createElement("div",{style:{fontSize:28,marginBottom:8}},cat.emoji),
           React.createElement("div",{style:{marginBottom:4}},"No "+cat.label+" records yet"),
           React.createElement("button",{onClick:openAdd,style:{marginTop:10,fontSize:12,color:HGOLD,background:"rgba(200,169,122,0.08)",border:"0.5px solid rgba(200,169,122,0.25)",borderRadius:7,padding:"6px 14px",cursor:"pointer",fontFamily:"DM Sans,sans-serif"}},"\u002B Add first record")
@@ -8350,11 +8350,11 @@ function HouseFileSection() {
                       React.createElement("div",{style:{flex:1,height:3,background:"rgba(26,46,61,0.1)",borderRadius:2,maxWidth:100}},
                         React.createElement("div",{style:{width:totalC>0?Math.round((doneC/totalC)*100)+"%":"0%",height:3,borderRadius:2,background:"#1d9e75"}})
                       ),
-                      React.createElement("span",{style:{fontSize:11,color:"rgba(250,248,244,0.35)"}},(doneC+"/"+totalC))
+                      React.createElement("span",{style:{fontSize:11,color:onDark.soft}},(doneC+"/"+totalC))
                     )
-                  : React.createElement("p",{style:{fontSize:11,color:"rgba(250,248,244,0.3)",margin:0}},(filledFields>0?(filledFields+" field"+(filledFields===1?"":"s")+" filled"):"Tap to view"))
+                  : React.createElement("p",{style:{fontSize:11,color:onDark.soft,margin:0}},(filledFields>0?(filledFields+" field"+(filledFields===1?"":"s")+" filled"):"Tap to view"))
               ),
-              vc?React.createElement("span",{style:{display:"inline-flex",transform:"rotate(-90deg)",flexShrink:0}},React.createElement(RdChevron,{color:"#1a2e3d"})):React.createElement("span",{style:{fontSize:12,color:"rgba(250,248,244,0.25)",flexShrink:0}},">")
+              vc?React.createElement("span",{style:{display:"inline-flex",transform:"rotate(-90deg)",flexShrink:0}},React.createElement(RdChevron,{color:"#1a2e3d"})):React.createElement("span",{style:{fontSize:12,color:onDark.soft,flexShrink:0}},">")
             );
           })
         ),
@@ -8363,15 +8363,15 @@ function HouseFileSection() {
     adding&&React.createElement(HModal,{title:(editingId?"Edit":"New")+" "+cat.label+" record",onClose:function(){setAdding(false);setEditingId(null);}},
       // type toggle
       React.createElement("div",{style:{display:"flex",gap:6,marginBottom:12}},
-        React.createElement("button",{onClick:function(){setCardType("note");},style:{flex:1,padding:"6px",fontSize:12,borderRadius:8,border:"0.5px solid "+(cardType==="note"?"rgba(200,169,122,0.4)":"rgba(250,242,229,0.1)"),background:cardType==="note"?"rgba(200,169,122,0.12)":"rgba(250,242,229,0.03)",color:cardType==="note"?HGOLD:"rgba(250,248,244,0.4)",cursor:"pointer",fontFamily:"DM Sans,sans-serif"}},"Fields"),
-        React.createElement("button",{onClick:function(){setCardType("checklist");if(cardItems.length===0)setCardItems([{id:huid(),text:"",done:false}]);},style:{flex:1,padding:"6px",fontSize:12,borderRadius:8,border:"0.5px solid "+(cardType==="checklist"?"rgba(200,169,122,0.4)":"rgba(250,242,229,0.1)"),background:cardType==="checklist"?"rgba(200,169,122,0.12)":"rgba(250,242,229,0.03)",color:cardType==="checklist"?HGOLD:"rgba(250,248,244,0.4)",cursor:"pointer",fontFamily:"DM Sans,sans-serif"}},"Checklist")
+        React.createElement("button",{onClick:function(){setCardType("note");},style:{flex:1,padding:"6px",fontSize:12,borderRadius:8,border:"0.5px solid "+(cardType==="note"?"rgba(200,169,122,0.4)":"rgba(250,242,229,0.1)"),background:cardType==="note"?"rgba(200,169,122,0.12)":"rgba(250,242,229,0.03)",color:cardType==="note"?HGOLD:onDark.soft,cursor:"pointer",fontFamily:"DM Sans,sans-serif"}},"Fields"),
+        React.createElement("button",{onClick:function(){setCardType("checklist");if(cardItems.length===0)setCardItems([{id:huid(),text:"",done:false}]);},style:{flex:1,padding:"6px",fontSize:12,borderRadius:8,border:"0.5px solid "+(cardType==="checklist"?"rgba(200,169,122,0.4)":"rgba(250,242,229,0.1)"),background:cardType==="checklist"?"rgba(200,169,122,0.12)":"rgba(250,242,229,0.03)",color:cardType==="checklist"?HGOLD:onDark.soft,cursor:"pointer",fontFamily:"DM Sans,sans-serif"}},"Checklist")
       ),
       React.createElement(HInput,{label:"Title",value:cardTitle,onChange:setCardTitle,placeholder:activeCat==="tax"?"e.g. 2024 Tax Docs":activeCat==="vehicle"?"e.g. 2018 Honda CR-V":activeCat==="home"?"e.g. Living room paint":"Title"}),
       // fields mode
       cardType==="note"&&React.createElement("div",null,
         cardFields.map(function(f,i){
           return React.createElement("div",{key:i,style:{marginBottom:8}},
-            React.createElement("label",{style:{display:"block",fontSize:11,color:"rgba(250,248,244,0.38)",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:3}},f.label),
+            React.createElement("label",{style:{display:"block",fontSize:11,color:onDark.soft,textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:3}},f.label),
             React.createElement("input",{value:f.value,onChange:function(e){var v=e.target.value;setCardFields(function(prev){return prev.map(function(ff,ii){return ii===i?Object.assign({},ff,{value:v}):ff;});});},style:{width:"100%",background:"#f7f1e3",border:"1px solid rgba(26,46,61,0.2)",borderRadius:8,padding:"0.5rem 0.7rem",color:"#1a2e3d",fontSize:13,fontFamily:"DM Sans,sans-serif",outline:"none",boxSizing:"border-box"}})
           );
         }),
@@ -8380,17 +8380,17 @@ function HouseFileSection() {
           ? React.createElement("div",{style:{display:"flex",gap:6,marginTop:6}},
               React.createElement("input",{value:fieldEdit,onChange:function(e){setFieldEdit(e.target.value);},placeholder:"Field label",autoFocus:true,style:{flex:1,background:"#f7f1e3",border:"1px solid rgba(26,46,61,0.2)",borderRadius:8,padding:"0.45rem 0.65rem",color:"#1a2e3d",fontSize:12,fontFamily:"DM Sans,sans-serif",outline:"none"}}),
               React.createElement("button",{onClick:function(){if(fieldEdit.trim()){setCardFields(function(prev){return prev.concat([{label:fieldEdit.trim(),value:""}]);});setFieldEdit(null);}},style:{background:"rgba(200,169,122,0.15)",border:"0.5px solid rgba(200,169,122,0.3)",borderRadius:8,padding:"0.45rem 0.8rem",color:HGOLD,cursor:"pointer",fontSize:12}},"Add"),
-              React.createElement("button",{onClick:function(){setFieldEdit(null);},style:{background:"none",border:"0.5px solid rgba(250,242,229,0.1)",borderRadius:8,padding:"0.45rem 0.8rem",color:"rgba(250,248,244,0.35)",cursor:"pointer",fontSize:12}},"Cancel")
+              React.createElement("button",{onClick:function(){setFieldEdit(null);},style:{background:"none",border:"0.5px solid rgba(250,242,229,0.1)",borderRadius:8,padding:"0.45rem 0.8rem",color:onDark.soft,cursor:"pointer",fontSize:12}},"Cancel")
             )
-          : React.createElement("button",{onClick:function(){setFieldEdit("");},style:{fontSize:11,color:"rgba(250,248,244,0.35)",background:"none",border:"0.5px dashed rgba(250,242,229,0.12)",borderRadius:7,padding:"4px 10px",cursor:"pointer",marginTop:4,fontFamily:"DM Sans,sans-serif"}},"\u002B Add custom field")
+          : React.createElement("button",{onClick:function(){setFieldEdit("");},style:{fontSize:11,color:onDark.soft,background:"none",border:"0.5px dashed rgba(250,242,229,0.12)",borderRadius:7,padding:"4px 10px",cursor:"pointer",marginTop:4,fontFamily:"DM Sans,sans-serif"}},"\u002B Add custom field")
       ),
       // checklist mode
       cardType==="checklist"&&React.createElement("div",null,
-        React.createElement("label",{style:{display:"block",fontSize:11,color:"rgba(250,248,244,0.38)",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:6}},"Items"),
+        React.createElement("label",{style:{display:"block",fontSize:11,color:onDark.soft,textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:6}},"Items"),
         cardItems.map(function(item,i){
           return React.createElement("div",{key:item.id,style:{display:"flex",alignItems:"center",gap:6,marginBottom:4}},
             React.createElement("input",{value:item.text,onChange:function(e){var v=e.target.value;setCardItems(function(prev){return prev.map(function(it,ii){return ii===i?Object.assign({},it,{text:v}):it;});});},style:{flex:1,background:"#f7f1e3",border:"1px solid rgba(26,46,61,0.2)",borderRadius:8,padding:"0.4rem 0.65rem",color:"#1a2e3d",fontSize:12,fontFamily:"DM Sans,sans-serif",outline:"none"}}),
-            React.createElement("button",{onClick:function(){removeChecklistItem(item.id);},style:{background:"none",border:"none",color:"rgba(250,248,244,0.25)",cursor:"pointer",fontSize:14,padding:"0 2px",lineHeight:1,flexShrink:0}},"✕")
+            React.createElement("button",{onClick:function(){removeChecklistItem(item.id);},style:{background:"none",border:"none",color:onDark.soft,cursor:"pointer",fontSize:14,padding:"0 2px",lineHeight:1,flexShrink:0}},"✕")
           );
         }),
         React.createElement("div",{style:{display:"flex",gap:6,marginTop:4}},
@@ -8410,8 +8410,8 @@ function HomeSection() {
   return React.createElement("div",null,
     // top tab row
     React.createElement("div",{style:{display:"flex",gap:0,borderBottom:HBORD,marginBottom:20}},
-      React.createElement("button",{onClick:function(){setHomeTab("systems");},style:{padding:"8px 18px",fontSize:13,background:"none",border:"none",borderBottom:homeTab==="systems"?"2px solid "+HGOLD:"2px solid transparent",color:homeTab==="systems"?HGOLD:"rgba(250,248,244,0.4)",cursor:"pointer",fontFamily:"DM Sans,sans-serif",fontWeight:homeTab==="systems"?600:400}},"🔧 Maintenance"),
-      React.createElement("button",{onClick:function(){setHomeTab("file");},style:{padding:"8px 18px",fontSize:13,background:"none",border:"none",borderBottom:homeTab==="file"?"2px solid "+HGOLD:"2px solid transparent",color:homeTab==="file"?HGOLD:"rgba(250,248,244,0.4)",cursor:"pointer",fontFamily:"DM Sans,sans-serif",fontWeight:homeTab==="file"?600:400}},"📁 House Files")
+      React.createElement("button",{onClick:function(){setHomeTab("systems");},style:{padding:"8px 18px",fontSize:13,background:"none",border:"none",borderBottom:homeTab==="systems"?"2px solid "+HGOLD:"2px solid transparent",color:homeTab==="systems"?HGOLD:onDark.soft,cursor:"pointer",fontFamily:"DM Sans,sans-serif",fontWeight:homeTab==="systems"?600:400}},"🔧 Maintenance"),
+      React.createElement("button",{onClick:function(){setHomeTab("file");},style:{padding:"8px 18px",fontSize:13,background:"none",border:"none",borderBottom:homeTab==="file"?"2px solid "+HGOLD:"2px solid transparent",color:homeTab==="file"?HGOLD:onDark.soft,cursor:"pointer",fontFamily:"DM Sans,sans-serif",fontWeight:homeTab==="file"?600:400}},"📁 House Files")
     ),
     homeTab==="systems"&&React.createElement(HomeSystemsSection,null),
     homeTab==="file"&&React.createElement(HouseFileSection,null)
@@ -8463,13 +8463,13 @@ function ProductsPanel() {
       React.createElement("button",{onClick:function(){setSortAZ(!sortAZ);},style:{fontSize:11,color:sortAZ?HGOLD:"rgba(250,248,244,0.5)",background:sortAZ?"rgba(200,169,122,0.12)":"transparent",border:"0.5px solid "+(sortAZ?"rgba(200,169,122,0.4)":"rgba(250,242,229,0.12)"),borderRadius:7,padding:"5px 11px",cursor:"pointer",fontFamily:"DM Sans,sans-serif"}},sortAZ?"A–Z ✓":"A–Z"),
       React.createElement("button",{onClick:function(){setAddingCat(true);},style:{fontSize:12,color:HGOLD,background:"rgba(200,169,122,0.08)",border:"0.5px solid rgba(200,169,122,0.28)",borderRadius:7,padding:"5px 12px",cursor:"pointer",fontFamily:"DM Sans,sans-serif"}},"+ Add category")
     ),
-    React.createElement("p",{style:{fontSize:12,color:"rgba(250,248,244,0.35)",fontFamily:"DM Sans,sans-serif",marginBottom:16,marginTop:2}},"Everything you own and its manuals — no more digging through drawers."),
+    React.createElement("p",{style:{fontSize:12,color:onDark.soft,fontFamily:"DM Sans,sans-serif",marginBottom:16,marginTop:2}},"Everything you own and its manuals — no more digging through drawers."),
     addingCat&&React.createElement("div",{style:{display:"flex",gap:8,marginBottom:14}},
       React.createElement("input",{autoFocus:true,value:catName,onChange:function(e){setCatName(e.target.value);},onKeyDown:function(e){if(e.key==="Enter")addCategory();},placeholder:"Category (Baby, Kitchen, Garage...)",style:inp}),
       React.createElement("button",{onClick:addCategory,style:{background:HGOLD,color:"#1a2744",border:"none",borderRadius:8,padding:"0 16px",fontWeight:700,cursor:"pointer",fontFamily:"DM Sans,sans-serif",fontSize:13}},"Add"),
       React.createElement("button",{onClick:function(){setAddingCat(false);setCatName("");},style:{background:"none",color:"rgba(250,248,244,0.5)",border:HBORD,borderRadius:8,padding:"0 12px",cursor:"pointer",fontFamily:"DM Sans,sans-serif",fontSize:13}},"Cancel")
     ),
-    (cats.length===0&&!addingCat)&&React.createElement("div",{style:{textAlign:"center",padding:"40px 20px",color:"rgba(250,248,244,0.3)",fontSize:13,fontFamily:"DM Sans,sans-serif"}},
+    (cats.length===0&&!addingCat)&&React.createElement("div",{style:{textAlign:"center",padding:"40px 20px",color:onDark.soft,fontSize:13,fontFamily:"DM Sans,sans-serif"}},
       React.createElement("div",{style:{fontSize:32,marginBottom:10}},"📦"),
       React.createElement("div",null,"No products yet."),
       React.createElement("div",{style:{marginTop:4,fontSize:12}},"Add a category like Baby or Kitchen, then the products you own inside it.")
@@ -8608,7 +8608,7 @@ function MaintenancePanel() {
       React.createElement("div",null),
       React.createElement("button",{onClick:function(){setAdding(true);setEditIdx(null);setForm({name:"",type:"other",freq:"1y",lastDone:"",nextDue:"",notes:""});},style:{fontSize:12,color:HGOLD,background:"rgba(200,169,122,0.08)",border:"0.5px solid rgba(200,169,122,0.28)",borderRadius:7,padding:"5px 12px",cursor:"pointer",fontFamily:"DM Sans,sans-serif"}},"\u002B Add system")
     ),
-    vc?React.createElement("div",{style:{height:12}}):React.createElement("p",{style:{fontSize:12,color:"rgba(250,248,244,0.35)",fontFamily:"DM Sans,sans-serif",marginBottom:16,marginTop:2}},"Track maintenance schedules for every part of your home"),
+    vc?React.createElement("div",{style:{height:12}}):React.createElement("p",{style:{fontSize:12,color:onDark.soft,fontFamily:"DM Sans,sans-serif",marginBottom:16,marginTop:2}},"Track maintenance schedules for every part of your home"),
 
     // alert banners
     overdue.length>0&&React.createElement("div",{style:{background:"rgba(160,92,16,0.1)",border:"0.5px solid rgba(160,92,16,0.25)",borderRadius:8,padding:"9px 13px",display:"flex",alignItems:"center",gap:9,fontSize:vc?15:12,color:"#a05c10",marginBottom:10}},
@@ -8617,7 +8617,7 @@ function MaintenancePanel() {
         ? (overdue[0].name+" is overdue")
         : (overdue.length+" systems are overdue")
     ),
-    soon.length>0&&React.createElement("div",{style:{background:"rgba(26,46,61,0.08)",border:"1px solid rgba(26,46,61,0.12)",borderRadius:8,padding:"9px 13px",display:"flex",alignItems:"center",gap:9,fontSize:vc?15:12,color:"#4a6275",marginBottom:10}},
+    soon.length>0&&React.createElement("div",{style:{background:"rgba(26,46,61,0.08)",border:"1px solid rgba(26,46,61,0.12)",borderRadius:8,padding:"9px 13px",display:"flex",alignItems:"center",gap:9,fontSize:vc?15:12,color:onDark.warn,marginBottom:10}},
       (!vc||vc.showEmojis)&&React.createElement("span",{style:{fontSize:15}},"\u23f0"),
       soon.length===1
         ? (soon[0].name+" due soon")
@@ -8630,7 +8630,7 @@ function MaintenancePanel() {
           React.createElement("div",{style:{fontSize:15,fontWeight:700,color:"#1a2e3d",marginBottom:6}},"No systems added yet"),
           React.createElement("div",{style:{fontSize:13,color:"#4a6275",lineHeight:1.5}},VAULT_DESCRIPTIONS.systems)
         )
-      : React.createElement("div",{style:{textAlign:"center",padding:"40px 20px",color:"rgba(250,248,244,0.3)",fontSize:13,fontFamily:"DM Sans,sans-serif"}},
+      : React.createElement("div",{style:{textAlign:"center",padding:"40px 20px",color:onDark.soft,fontSize:13,fontFamily:"DM Sans,sans-serif"}},
           React.createElement("div",{style:{fontSize:32,marginBottom:10}},"🏠"),
           React.createElement("div",null,"No systems added yet."),
           React.createElement("div",{style:{marginTop:4,fontSize:12}},"Track HVAC filters, water heaters, and anything that needs regular maintenance.")
@@ -8652,8 +8652,8 @@ function MaintenancePanel() {
           }),
           // add tile
           React.createElement("div",{onClick:function(){setAdding(true);setEditIdx(null);setForm({name:"",type:"other",freq:"1y",lastDone:"",nextDue:"",notes:""});},style:{background:"rgba(250,242,229,0.02)",border:"0.5px dashed rgba(250,242,229,0.13)",borderRadius:8,minHeight:90,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:4,cursor:"pointer"}},
-            React.createElement("span",{style:{fontSize:20,color:"rgba(250,248,244,0.18)"}},"+"),
-            React.createElement("span",{style:{fontSize:11,color:"rgba(250,248,244,0.28)",fontFamily:"DM Sans,sans-serif"}},"Add")
+            React.createElement("span",{style:{fontSize:20,color:onDark.soft}},"+"),
+            React.createElement("span",{style:{fontSize:11,color:onDark.soft,fontFamily:"DM Sans,sans-serif"}},"Add")
           )
         ),
 
@@ -8701,7 +8701,7 @@ function MaintenancePanel() {
     adding&&React.createElement(HModal,{title:editIdx!==null?"Edit system":"Add system",onClose:function(){setAdding(false);setEditIdx(null);}},
       React.createElement(HInput,{label:"System name",value:form.name,onChange:function(v){setForm(function(f){return Object.assign({},f,{name:v});});},placeholder:"e.g. HVAC filter, Water heater flush"}),
       React.createElement("div",{style:{marginBottom:"0.75rem"}},
-        React.createElement("label",{style:{display:"block",fontSize:11,color:"rgba(250,248,244,0.4)",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}},"Type"),
+        React.createElement("label",{style:{display:"block",fontSize:11,color:onDark.soft,textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}},"Type"),
         React.createElement("div",{style:{display:"flex",flexWrap:"wrap",gap:5}},
           SYS_ICONS.map(function(s){
             return React.createElement("button",{key:s.id,onClick:function(){setForm(function(f){return Object.assign({},f,{type:s.id});});},style:{background:form.type===s.id?"rgba(200,169,122,0.18)":"rgba(250,242,229,0.04)",border:"0.5px solid "+(form.type===s.id?"rgba(200,169,122,0.4)":"rgba(250,242,229,0.1)"),borderRadius:8,padding:"5px 8px",fontSize:11,color:form.type===s.id?HGOLD:"rgba(250,248,244,0.5)",cursor:"pointer"}},s.emoji+" "+s.label);
@@ -8709,7 +8709,7 @@ function MaintenancePanel() {
         )
       ),
       React.createElement("div",{style:{marginBottom:"0.75rem"}},
-        React.createElement("label",{style:{display:"block",fontSize:11,color:"rgba(250,248,244,0.4)",textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}},"Frequency"),
+        React.createElement("label",{style:{display:"block",fontSize:11,color:onDark.soft,textTransform:"uppercase",letterSpacing:"0.05em",marginBottom:4}},"Frequency"),
         React.createElement("select",{value:form.freq,onChange:function(e){setForm(function(f){return Object.assign({},f,{freq:e.target.value});});},style:{width:"100%",WebkitAppearance:"none",appearance:"none",background:"#f7f1e3",border:"1px solid rgba(26,46,61,0.2)",borderRadius:8,padding:"0.5rem 0.7rem",color:"#1a2e3d",fontSize:13,fontFamily:"DM Sans,sans-serif",outline:"none"}},
           SYS_FREQ.map(function(f){return React.createElement("option",{key:f.id,value:f.id},f.label);})
         )
@@ -8836,7 +8836,7 @@ function nextDateLabel(days) {
 // ── Recurring Reminders Section ───────────────────────────────────────────────
 function RecurringRemindersSection() {
   var vc=useVaultChrome();
-  var NAVY="#243A5A"; var GOLD="#c8a97a"; var FAINT="rgba(250,248,244,0.35)"; var SOFT="rgba(250,248,244,0.65)"
+  var NAVY="#243A5A"; var GOLD="#c8a97a"; var FAINT=onDark.soft; var SOFT="rgba(250,248,244,0.65)"
 
   var [reminders, setReminders] = useState(function() {
     // Migrate old af_trash data if present
@@ -9869,7 +9869,7 @@ function AnchorSettings() {
 
   const S = {
     label: { fontSize: 13, fontFamily: "DM Sans,sans-serif", fontWeight: 600, color: "rgba(250,248,244,0.85)" },
-    sub:   { fontSize: 11, fontFamily: "DM Sans,sans-serif", color: "rgba(250,248,244,0.35)", marginTop: 1 },
+    sub:   { fontSize: 11, fontFamily: "DM Sans,sans-serif", color: onDark.soft, marginTop: 1 },
     row:   { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 0", borderBottom: "0.5px solid rgba(250,242,229,0.06)" },
     track: function(on) { return { width: 40, height: 22, borderRadius: 11, background: on ? "#7a9e8e" : "rgba(250,242,229,0.1)", position: "relative", cursor: "pointer", transition: "background 0.2s", border: "none", flexShrink: 0 } },
     thumb: function(on) { return { position: "absolute", top: 3, left: on ? 21 : 3, width: 16, height: 16, borderRadius: "50%", background: "#fff", transition: "left 0.2s", boxShadow: "0 1px 3px rgba(0,0,0,0.3)" } },
@@ -9878,7 +9878,7 @@ function AnchorSettings() {
   return (
     <div>
       <div style={{ fontFamily: "Cormorant Garamond,serif", fontSize: 22, fontWeight: 600, color: "#faf8f4", marginBottom: 4 }}>Anchor Settings</div>
-      <div style={{ fontSize: 12, color: "rgba(250,248,244,0.4)", fontFamily: "DM Sans,sans-serif", marginBottom: 20, lineHeight: 1.5 }}>Customise which sections appear in your Anchor Vault.</div>
+      <div style={{ fontSize: 12, color: onDark.soft, fontFamily: "DM Sans,sans-serif", marginBottom: 20, lineHeight: 1.5 }}>Customise which sections appear in your Anchor Vault.</div>
 
       <div style={{ background: "rgba(250,242,229,0.03)", border: "1px solid rgba(250,242,229,0.07)", borderRadius: 14, padding: "4px 16px" }}>
         <div style={{ fontSize: 10, fontWeight: 700, color: "rgba(200,169,122,0.6)", textTransform: "uppercase", letterSpacing: "0.09em", padding: "12px 0 4px", fontFamily: "DM Sans,sans-serif" }}>Visible sections</div>
@@ -9902,7 +9902,7 @@ function AnchorSettings() {
 
       <div style={{ marginTop: 20, background: "rgba(250,242,229,0.03)", border: "1px solid rgba(250,242,229,0.07)", borderRadius: 14, padding: "16px" }}>
         <div style={{ fontSize: 12, fontWeight: 700, color: "rgba(250,248,244,0.55)", fontFamily: "DM Sans,sans-serif", marginBottom: 10 }}>About Anchor Vault</div>
-        <p style={{ fontSize: 12, color: "rgba(250,248,244,0.35)", fontFamily: "DM Sans,sans-serif", lineHeight: 1.65, margin: 0 }}>
+        <p style={{ fontSize: 12, color: onDark.soft, fontFamily: "DM Sans,sans-serif", lineHeight: 1.65, margin: 0 }}>
           Anchor holds the steady, permanent parts of your home — inventory, health records, career docs, and milestones. Flow handles the daily rhythm. Together they give your home a complete system.
         </p>
       </div>
@@ -9981,7 +9981,7 @@ function SubscriptionsSection() {
   }, 0)
   var inp = { WebkitAppearance: "none", appearance: "none", background: "#f7f1e3", border: "1px solid rgba(26,46,61,0.2)", borderRadius: 8, padding: "9px 12px", color: "#1a2e3d", fontFamily: "DM Sans,sans-serif", fontSize: 13, width: "100%", outline: "none" }
   var lbl = { fontSize: 11, color: "rgba(250,248,244,0.5)", marginBottom: 4, display: "block", fontFamily: "DM Sans,sans-serif" }
-  var tabBtn = function(id) { return { background: tab===id ? "rgba(200,169,122,0.15)" : "transparent", border: tab===id ? "0.5px solid rgba(200,169,122,0.35)" : "0.5px solid rgba(250,242,229,0.08)", borderRadius: 20, padding: "5px 14px", color: tab===id ? GOLD : "rgba(250,248,244,0.45)", fontSize: 12, fontFamily: "DM Sans,sans-serif", cursor: "pointer" } }
+  var tabBtn = function(id) { return { background: tab===id ? "rgba(200,169,122,0.15)" : "transparent", border: tab===id ? "0.5px solid rgba(200,169,122,0.35)" : "0.5px solid rgba(250,242,229,0.08)", borderRadius: 20, padding: "5px 14px", color: tab===id ? GOLD : onDark.soft, fontSize: 12, fontFamily: "DM Sans,sans-serif", cursor: "pointer" } }
   var addBtnStyle = { background: "rgba(200,169,122,0.08)", border: "0.5px dashed rgba(200,169,122,0.3)", borderRadius: 8, padding: "10px", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, cursor: "pointer", width: "100%" }
   var cardStyle = { background: SURF, border: BORD, borderRadius: 8, padding:A.cardPadding, marginBottom: 8 }
   var modalBg = { position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.6)", zIndex: 999, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 16px" }
@@ -10041,7 +10041,7 @@ function SubscriptionsSection() {
       )
     ),
     tab === "coupons" && React.createElement("div", null,
-      coupons.length === 0 && React.createElement("div", { style: { textAlign: "center", padding: "32px 0", color: "rgba(250,248,244,0.35)", fontSize: 13, fontFamily: "DM Sans,sans-serif" } }, "No coupons yet — add Kohl\'s Cash, store credit, rewards..."),
+      coupons.length === 0 && React.createElement("div", { style: { textAlign: "center", padding: "32px 0", color: onDark.soft, fontSize: 13, fontFamily: "DM Sans,sans-serif" } }, "No coupons yet — add Kohl\'s Cash, store credit, rewards..."),
       coupons.map(function(c) {
         // "Used" status carries via the line-through on the name below, not
         // whole-card opacity (never dim whole cards/rows for status).
@@ -10068,7 +10068,7 @@ function SubscriptionsSection() {
       )
     ),
     tab === "perks" && React.createElement("div", null,
-      perks.length === 0 && React.createElement("div", { style: { textAlign: "center", padding: "32px 0", color: "rgba(250,248,244,0.35)", fontSize: 13, fontFamily: "DM Sans,sans-serif" } }, "Record kids eat free spots, military discounts, and more..."),
+      perks.length === 0 && React.createElement("div", { style: { textAlign: "center", padding: "32px 0", color: onDark.soft, fontSize: 13, fontFamily: "DM Sans,sans-serif" } }, "Record kids eat free spots, military discounts, and more..."),
       perks.map(function(p) {
         return React.createElement("div", { key: p.id, style: Object.assign({}, cardStyle, { background: "#f7f1e3", border: "1px solid rgba(107,163,196,0.35)" }) },
           React.createElement("div", { style: { display: "flex", alignItems: "flex-start", justifyContent: "space-between" } },
@@ -10227,13 +10227,13 @@ function RippleSection() {
     ),
     React.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 16 } },
       RIPPLE_CATS.map(function(c) {
-        return React.createElement("button", { key: c.id, onClick: function() { setCat(c.id) }, style: { background: cat===c.id ? "rgba(200,169,122,0.15)" : "transparent", border: cat===c.id ? "0.5px solid rgba(200,169,122,0.35)" : BORD, borderRadius: 20, padding: "4px 12px", color: cat===c.id ? GOLD : "rgba(250,248,244,0.45)", fontSize: 11, fontFamily: "DM Sans,sans-serif", cursor: "pointer" } }, c.label)
+        return React.createElement("button", { key: c.id, onClick: function() { setCat(c.id) }, style: { background: cat===c.id ? "rgba(200,169,122,0.15)" : "transparent", border: cat===c.id ? "0.5px solid rgba(200,169,122,0.35)" : BORD, borderRadius: 20, padding: "4px 12px", color: cat===c.id ? GOLD : onDark.soft, fontSize: 11, fontFamily: "DM Sans,sans-serif", cursor: "pointer" } }, c.label)
       })
     ),
     ripples.length===0 && React.createElement("div", { style: { textAlign: "center", padding: "48px 20px" } },
       React.createElement("div", { style: { fontSize: 32, marginBottom: 12, opacity: 0.3 } }, "🌊"),
       React.createElement("div", { style: { fontFamily: "Cormorant Garamond,serif", fontSize: 20, color: WHITE, marginBottom: 8 } }, "No ripples yet"),
-      React.createElement("div", { style: { fontSize: 13, color: "rgba(250,248,244,0.4)", fontFamily: "DM Sans,sans-serif", lineHeight: 1.6 } }, "Capture first words, lost teeth, goals scored — anything worth remembering."),
+      React.createElement("div", { style: { fontSize: 13, color: onDark.soft, fontFamily: "DM Sans,sans-serif", lineHeight: 1.6 } }, "Capture first words, lost teeth, goals scored — anything worth remembering."),
       React.createElement("button", { onClick: openAdd, style: { marginTop: 20, background: GOLD, border: "none", borderRadius: 10, padding: "10px 24px", color: NAVY, fontFamily: "DM Sans,sans-serif", fontSize: 14, fontWeight: 700, cursor: "pointer" } }, "Capture a ripple")
     ),
     groups.map(function(group) {
@@ -10247,13 +10247,13 @@ function RippleSection() {
                 r.note && React.createElement("div", { style: { fontSize: 12, color: "rgba(250,248,244,0.55)", marginTop: 4, fontFamily: "DM Sans,sans-serif", lineHeight: 1.5 } }, r.note),
                 React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, marginTop: 6, flexWrap: "wrap" } },
                   r.date && React.createElement("span", { style: { fontSize: 10, color: "rgba(200,169,122,0.6)", fontFamily: "DM Sans,sans-serif" } }, new Date(r.date+"T00:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})),
-                  r.who && React.createElement("span", { style: { fontSize: 10, color: "rgba(250,248,244,0.35)", padding: "1px 7px", background: "rgba(250,242,229,0.05)", borderRadius: 20, fontFamily: "DM Sans,sans-serif" } }, r.who),
+                  r.who && React.createElement("span", { style: { fontSize: 10, color: onDark.soft, padding: "1px 7px", background: "rgba(250,242,229,0.05)", borderRadius: 20, fontFamily: "DM Sans,sans-serif" } }, r.who),
                   r.category && r.category!=="other" && React.createElement("span", { style: { fontSize: 9, padding: "1px 7px", borderRadius: 20, background: "rgba(122,158,142,0.15)", color: SAGE, border: "0.5px solid rgba(122,158,142,0.3)", fontFamily: "DM Sans,sans-serif" } }, r.category)
                 )
               ),
               React.createElement("div", { style: { display: "flex", gap: 6, flexShrink: 0, marginLeft: 8 } },
-                React.createElement("button", { onClick: function() { openEdit(r) }, style: { background: "none", border: "none", color: "rgba(250,248,244,0.3)", cursor: "pointer", fontSize: 14 } }, "✎"),
-                React.createElement("button", { onClick: function() { deleteRipple(r.id) }, style: { background: "none", border: "none", color: "rgba(250,248,244,0.2)", cursor: "pointer", fontSize: 14 } }, "✕")
+                React.createElement("button", { onClick: function() { openEdit(r) }, style: { background: "none", border: "none", color: onDark.soft, cursor: "pointer", fontSize: 14 } }, "✎"),
+                React.createElement("button", { onClick: function() { deleteRipple(r.id) }, style: { background: "none", border: "none", color: onDark.soft, cursor: "pointer", fontSize: 14 } }, "✕")
               )
             )
           )

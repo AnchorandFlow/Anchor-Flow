@@ -114,7 +114,7 @@ function useMealRows(householdId) {
 import { SCHOOL_TYPES as RD_SCHOOL_TYPES, SCHOOL_TYPES_SETTINGS as RD_SCHOOL_TYPES_SETTINGS, schoolTypeLabel, cleanSchoolLabel, lhSections, defaultSchoolType } from "./lib/schoolType.js"
 import { sysNextDue as vaultSysNextDue } from "./lib/vaultDates.js"
 import { occursOn as calOccursOn, forIdsOf as calForIdsOf, refreshPersonColors as calRefreshPersonColors, editOccurrence as calEditOccurrence, deleteOccurrence as calDeleteOccurrence, allCategories as calAllCategories, newCategory as calNewCategory } from "./lib/calEvents.js"
-import { tone as RD_TONE_BASE, accentTone as RD_ACCENT, calendarTones as RD_CAL_TONES, gradient } from "./design/tokens.js"
+import { tone as RD_TONE_BASE, accentTone as RD_ACCENT, calendarTones as RD_CAL_TONES, gradient, onDark } from "./design/tokens.js"
 import { rdLegacyKit, RD_T, goAnchor, rdFormKit, RD_OVERLAY, RD_DIALOG, RD_SHEET, RD_SHEET_TITLE, RD_CLOSE, RD_SECTION_LABEL, rdChip, rdPersonChip, RD_SEG_TRACK, rdSeg, rdLink, RD_DANGER, rdYearCatTone } from "./redesign/fullViewKit.js"
 import { HomeFull, PeopleFull, HorizonFull } from "./redesign/AnchorHubsFull.jsx"
 import { AnchorScreen, AnchorCard, AnchorBody } from "./redesign/AnchorFullView.jsx"
@@ -368,6 +368,9 @@ function RippleNotificationBanner() {
 
   const notif = notifications[0];
   const hasMore = notifications.length > 1;
+  // The push opt-in banner sits on the page itself: light text only in the
+  // old look with the Night theme (the new look is always light).
+  const _bannerDark = !REDESIGN && (function(){ try { return JSON.parse(localStorage.getItem("af_theme") || "null") === "night"; } catch (e) { return false; } })();
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 16px 0' }}>
@@ -381,7 +384,7 @@ function RippleNotificationBanner() {
           display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
         }}>
           <div style={{flex:1}}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2a38', fontFamily: 'DM Sans, sans-serif' }}>Get Compass on your phone</div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: _bannerDark ? onDark.text : '#2a2a38', fontFamily: 'DM Sans, sans-serif' }}>Get Compass on your phone</div>
             <div style={{ fontSize: 11, color: '#8a8a9a', fontFamily: 'DM Sans, sans-serif', marginTop: 2 }}>Morning briefing, midday check-in, dinner reminder & evening recap</div>
           </div>
           <button
@@ -391,7 +394,7 @@ function RippleNotificationBanner() {
             }}
             style={{
               background: 'rgba(200,169,122,0.15)', border: '0.5px solid rgba(200,169,122,0.5)',
-              borderRadius: 20, padding: '6px 14px', fontSize: 12, color: '#9a7a52',
+              borderRadius: 20, padding: '6px 14px', fontSize: 12, color: _bannerDark ? onDark.accent : '#9a7a52',
               fontWeight: 600, cursor: 'pointer', fontFamily: 'DM Sans, sans-serif', whiteSpace: 'nowrap',
             }}
           >{subscribed ? '✓ On' : 'Turn on'}</button>
@@ -6694,19 +6697,19 @@ Respond ONLY with valid JSON array, no markdown:
     <span style={{display:"inline-flex",padding:tiny?"2px 8px":"3px 10px",borderRadius:"2rem",fontSize:tiny?"0.62rem":"0.69rem",fontWeight:700,background:(color||T.sage)+"28",color:color||T.sage,letterSpacing:"0.03em",whiteSpace:"nowrap",border:`1px solid ${(color||T.sage)}45`}}>{label}</span>
   );
 
-  _hfRenders.SecHead = ({emoji,title,sub,action,color,onBack}) => (
+  _hfRenders.SecHead = ({emoji,title,sub,action,color,onBack,onDark:dark}) => (
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:"1rem",gap:"0.5rem"}}>
       <div style={{minWidth:0,flex:1}}>
         <div style={{display:"flex",alignItems:"center",gap:"0.5rem"}}>
           {onBack && (
             <button onClick={onBack} aria-label="Back" style={{background:"none",border:"none",cursor:"pointer",padding:"2px 4px 2px 0",display:"flex",alignItems:"center",flexShrink:0,opacity:0.55,marginRight:2}}>
-              <span style={{fontSize:17,color:T.textSoft,lineHeight:1}}>←</span>
+              <span style={{fontSize:17,color:dark?onDark.soft:T.textSoft,lineHeight:1}}>←</span>
             </button>
           )}
           {emoji&&<span style={{fontSize:"1.05rem",flexShrink:0}}>{emoji}</span>}
           <h2 style={{margin:0,fontFamily:"'Cormorant Garamond',serif",fontSize:"1.2rem",fontWeight:700,color:color||T.textDark}}>{title}</h2>
         </div>
-        {sub&&<p style={{margin:"0.22rem 0 0",color:T.textSoft,fontSize:"0.79rem",fontWeight:500}}>{sub}</p>}
+        {sub&&<p style={{margin:"0.22rem 0 0",color:dark?onDark.soft:T.textSoft,fontSize:"0.79rem",fontWeight:500}}>{sub}</p>}
       </div>
       {action&&<div style={{flexShrink:0}}>{action}</div>}
     </div>
@@ -9114,7 +9117,7 @@ Respond ONLY in valid JSON:
                 })}
               </div>
               <div style={{display:"flex",flexWrap:"wrap",gap:"0.3rem",marginBottom:"0.5rem",justifyContent:"center"}}>
-                <button onClick={function(){setCalYearCats([]);}} aria-label="Show all categories" aria-pressed={calYearCats.length===0} style={K.rd?rdChip(calYearCats.length===0,RD_TONE.navy,{fontSize:12,padding:"5px 12px"}):{padding:"0.2rem 0.7rem",borderRadius:"50px",border:"1.5px solid "+(calYearCats.length===0?"rgba(30,58,95,0.4)":"rgba(30,58,95,0.12)"),background:calYearCats.length===0?"rgba(30,58,95,0.08)":"transparent",color:calYearCats.length===0?"#1e3a5f":"#7a8a9a",fontSize:"0.68rem",fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>All</button>
+                <button onClick={function(){setCalYearCats([]);}} aria-label="Show all categories" aria-pressed={calYearCats.length===0} style={K.rd?rdChip(calYearCats.length===0,RD_TONE.navy,{fontSize:12,padding:"5px 12px"}):{padding:"0.2rem 0.7rem",borderRadius:"50px",border:"1.5px solid "+(calYearCats.length===0?"rgba(30,58,95,0.4)":"rgba(30,58,95,0.12)"),background:calYearCats.length===0?"rgba(30,58,95,0.08)":"transparent",color:calYearCats.length===0?T.textDark:T.textSoft,fontSize:"0.68rem",fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>All</button>
                 {CAL_YEAR_CATEGORIES.map(function(cat){
                   var active=calYearCats.indexOf(cat.id)!==-1;
                   return (
@@ -9128,10 +9131,10 @@ Respond ONLY in valid JSON:
               </div>
               {people.length>0&&(
                 <div style={{display:"flex",flexWrap:"wrap",gap:"0.3rem",marginBottom:"0.85rem",justifyContent:"center"}}>
-                  <button onClick={function(){setCalYearPerson("all");}} style={K.rd?rdChip(calYearPerson==="all",RD_TONE.navy,{fontSize:12,padding:"5px 12px"}):{padding:"0.18rem 0.65rem",borderRadius:"50px",border:"1.5px solid "+(calYearPerson==="all"?"rgba(30,58,95,0.4)":"rgba(30,58,95,0.12)"),background:calYearPerson==="all"?"rgba(30,58,95,0.08)":"transparent",color:calYearPerson==="all"?"#1e3a5f":"#7a8a9a",fontSize:"0.66rem",fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>All Family</button>
+                  <button onClick={function(){setCalYearPerson("all");}} style={K.rd?rdChip(calYearPerson==="all",RD_TONE.navy,{fontSize:12,padding:"5px 12px"}):{padding:"0.18rem 0.65rem",borderRadius:"50px",border:"1.5px solid "+(calYearPerson==="all"?"rgba(30,58,95,0.4)":"rgba(30,58,95,0.12)"),background:calYearPerson==="all"?"rgba(30,58,95,0.08)":"transparent",color:calYearPerson==="all"?T.textDark:T.textSoft,fontSize:"0.66rem",fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>All Family</button>
                   {people.map(function(p){
                     var active=calYearPerson===p.id;
-                    return (<button key={p.id} onClick={function(){setCalYearPerson(p.id);}} style={K.rd?rdPersonChip(active,rdPersonColor(p.id,people,personIsMinor)||p.color,{fontSize:12,padding:"5px 12px"}):{padding:"0.18rem 0.65rem",borderRadius:"50px",border:"1.5px solid "+(active?"rgba(30,58,95,0.4)":"rgba(30,58,95,0.12)"),background:active?"rgba(30,58,95,0.08)":"transparent",color:active?"#1e3a5f":"#7a8a9a",fontSize:"0.66rem",fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>{p.name}</button>);
+                    return (<button key={p.id} onClick={function(){setCalYearPerson(p.id);}} style={K.rd?rdPersonChip(active,rdPersonColor(p.id,people,personIsMinor)||p.color,{fontSize:12,padding:"5px 12px"}):{padding:"0.18rem 0.65rem",borderRadius:"50px",border:"1.5px solid "+(active?"rgba(30,58,95,0.4)":"rgba(30,58,95,0.12)"),background:active?"rgba(30,58,95,0.08)":"transparent",color:active?T.textDark:T.textSoft,fontSize:"0.66rem",fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>{p.name}</button>);
                   })}
                 </div>
               )}
@@ -9249,7 +9252,7 @@ Respond ONLY in valid JSON:
           {[["all","All"],["mine","Mine"],["partner","Partner’s"]].map(function(item){
             var _fv=item[0],_fl=item[1];
             return (
-              <button key={_fv} onClick={function(){setCalFilter(_fv);}} style={{padding:"0.22rem 0.8rem",borderRadius:"50px",border:"1.5px solid "+(calFilter===_fv?"rgba(30,58,95,0.4)":"rgba(30,58,95,0.12)"),background:calFilter===_fv?"rgba(30,58,95,0.08)":"transparent",color:calFilter===_fv?"#1e3a5f":"#7a8a9a",fontSize:"0.7rem",fontWeight:700,cursor:"pointer",fontFamily:"inherit",transition:"all 0.12s"}}>
+              <button key={_fv} onClick={function(){setCalFilter(_fv);}} style={{padding:"0.22rem 0.8rem",borderRadius:"50px",border:"1.5px solid "+(calFilter===_fv?"rgba(30,58,95,0.4)":"rgba(30,58,95,0.12)"),background:calFilter===_fv?"rgba(30,58,95,0.08)":"transparent",color:calFilter===_fv?T.textDark:T.textSoft,fontSize:"0.7rem",fontWeight:700,cursor:"pointer",fontFamily:"inherit",transition:"all 0.12s"}}>
                 {_fl}
               </button>
             );
@@ -9383,7 +9386,7 @@ Respond ONLY in valid JSON:
               }).filter(Boolean);
               return (
                 <div style={{marginBottom:"0.75rem"}}>
-                  <button onClick={wsOpenNew} style={{background:"rgba(30,58,95,0.06)",border:"1px solid rgba(30,58,95,0.14)",borderRadius:"0.5rem",padding:"0.32rem 0.7rem",cursor:"pointer",fontSize:"0.72rem",fontWeight:700,color:"#1e3a5f",fontFamily:"inherit"}}>💼 Work schedule</button>
+                  <button onClick={wsOpenNew} style={{background:"rgba(30,58,95,0.06)",border:"1px solid rgba(30,58,95,0.14)",borderRadius:"0.5rem",padding:"0.32rem 0.7rem",cursor:"pointer",fontSize:"0.72rem",fontWeight:700,color:T.textDark,fontFamily:"inherit"}}>💼 Work schedule</button>
                   {_wsActive.length>0&&(
                     <div style={{marginTop:"0.4rem",display:"flex",flexDirection:"column",gap:"0.2rem"}}>
                       {_wsActive.map(function(row){
@@ -9422,7 +9425,7 @@ Respond ONLY in valid JSON:
                     <span>{e.title}</span>
                     {_rpPerson&&<div style={{width:16,height:16,borderRadius:"50%",background:"rgba(255,255,255,0.85)",fontSize:"9px",fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",border:"1px solid rgba(0,0,0,0.1)",color:"#1e3a5f",flexShrink:0}}>{personMarker(_rpPerson)}</div>}
                   </div>
-                  {e.forPerson&&<div style={{fontSize:"0.66rem",color:_pc.text,fontWeight:700,marginTop:"0.1rem"}}>for {getPersonDisplayName(e.forPerson,people)}</div>}
+                  {e.forPerson&&<div style={{fontSize:"0.66rem",color:themeName==="night"?T.textMid:_pc.text,fontWeight:700,marginTop:"0.1rem"}}>for {getPersonDisplayName(e.forPerson,people)}</div>}
                   {_sch&&<div style={{fontSize:"0.66rem",color:_sch.color,fontWeight:700,marginTop:"0.1rem"}}>🏫 {_sch.label}</div>}
                   {!_sch&&e.colorLabel&&!e.forPerson&&<div style={{fontSize:"0.66rem",color:e.color,fontWeight:700,marginTop:"0.1rem"}}>{calColorLabels[e.color]||(e.colorCustom||"").trim()||e.colorLabel}</div>}
                   {e.note&&<div style={{color:T.textMid,fontSize:"0.78rem",marginTop:"0.28rem",fontStyle:"italic"}}>📝 {e.note}</div>}
@@ -10214,7 +10217,7 @@ Respond ONLY in valid JSON:
                               )}
                               {lastCompleted && <div style={{ fontSize: 10, color: T.textSoft, opacity: 0.75, marginTop: 1 }}>Last completed {waveDaysAgoLabel(lastCompleted.date)} · {lastCompleted.checked}/{lastCompleted.total}</div>}
                             </div>
-                            <button onClick={(e) => { e.stopPropagation(); deleteWave(type, w.id); }} style={{ background: "none", border: "none", color: "#8B0000", fontSize: 14, cursor: "pointer", flexShrink: 0, padding: "0 2px" }}>✕</button>
+                            <button onClick={(e) => { e.stopPropagation(); deleteWave(type, w.id); }} style={{ background: "none", border: "none", color: T.rose, fontSize: 14, cursor: "pointer", flexShrink: 0, padding: "0 2px" }}>✕</button>
                             <span style={{ fontSize: 11, color: T.textSoft, flexShrink: 0, transform: isExpanded?"rotate(180deg)":"none", transition: "transform .15s", display: "inline-block" }}>▾</span>
                           </div>
                           {isExpanded && (
@@ -10766,7 +10769,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
                 return(
                   <div key={wi} style={{marginBottom:"1rem"}}>
                     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:"0.45rem"}}>
-                      <span style={K.rd?{fontFamily:"'Cormorant Garamond',serif",fontSize:"1.15rem",fontWeight:700,color:RD_CAL_TONES[wi%RD_CAL_TONES.length].ink}:{fontSize:"0.75rem",fontWeight:800,textTransform:"uppercase",letterSpacing:"0.07em",color:T.textMid}}>{wLabel}</span>
+                      <span style={K.rd?{fontFamily:"'Cormorant Garamond',serif",fontSize:"1.15rem",fontWeight:700,color:RD_CAL_TONES[wi%RD_CAL_TONES.length].ink}:{fontSize:"0.75rem",fontWeight:800,textTransform:"uppercase",letterSpacing:"0.07em",color:onDark.mid}}>{wLabel}</span>
                       <button onClick={function(){
                         setMeals(function(prev){
                           var next={...prev};
@@ -10908,7 +10911,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
           <div>
             <div>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"0.55rem"}}>
-                  <p style={{color:T.textMid,fontSize:"0.82rem",fontWeight:500,lineHeight:1.55,margin:0}}>Filter and find meals. Tap to see details.</p>
+                  <p style={{color:K.rd?T.textMid:onDark.mid,fontSize:"0.82rem",fontWeight:500,lineHeight:1.55,margin:0}}>Filter and find meals. Tap to see details.</p>
                   <button onClick={function(){setShowAddToBank(true);setNewBankMeal({name:"",tags:[],notes:"",isCustom:true});}} style={btnP(K.rd?MEALS_TONE.full:T.sage,K.rd?{fontSize:"0.72rem",padding:"0.4rem 0.85rem",whiteSpace:"nowrap",flexShrink:0}:{fontSize:"0.72rem",padding:"0.28rem 0.72rem"})}>+ Add Meal</button>
                 </div>
                 <input value={bankSearch} onChange={e=>setBankSearch(e.target.value)} placeholder="Search meals…" style={{...inp({marginBottom:"0.6rem"})}}/>
@@ -10920,7 +10923,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
                   );})}
                   {bankFilters.length>0&&<button onClick={function(){setBankFilters([]);}} style={{background:"none",border:"none",color:T.textFaint,cursor:"pointer",fontSize:"0.72rem",fontFamily:"inherit",fontWeight:600}}>Clear</button>}
                 </div>
-                <p style={{color:T.textSoft,fontSize:"0.75rem",fontWeight:500,marginBottom:"0.65rem"}}>{filteredBank.length} meal{filteredBank.length!==1?"s":""} found</p>
+                <p style={{color:K.rd?T.textSoft:onDark.soft,fontSize:"0.75rem",fontWeight:500,marginBottom:"0.65rem"}}>{filteredBank.length} meal{filteredBank.length!==1?"s":""} found</p>
                 {filteredBank.map(function(m){return(
                   <div key={m.id} onClick={function(){setSelectedBankMeal(selectedBankMeal===m.id?null:m.id);}} style={{...card({cursor:"pointer",borderLeft:K.rd?"none":`4px solid ${selectedBankMeal===m.id?T.sage:(m.isCustom?T.sand:T.borderSoft)}`,background:selectedBankMeal===m.id?`linear-gradient(to right,${T.sagePale},${T.surface})`:T.surface,transition:"all 0.15s"})}}>
                     <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:"0.5rem"}}>
@@ -11263,7 +11266,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
 
     return (
       <div style={{background:"linear-gradient(165deg,#334967 0%,#293B56 60%,#25344B 100%)",margin:"-1.1rem -0.9rem -0.5rem",padding:"24px 20px calc(24px + env(safe-area-inset-bottom,0px))",minHeight:"100dvh"}}>
-        <SecHead emoji="🍽️" title="Meal Rhythm" sub="Simple meals for full weeks" color="#faf8f4"
+        <SecHead emoji="🍽️" title="Meal Rhythm" sub="Simple meals for full weeks" color="#faf8f4" onDark
           onBack={function(){goTab("anchor");}}
           action={<button onClick={()=>setShowWeekTypePicker(v=>!v)} style={btnP(weekTypeKey?T.sage:T.blue,{fontSize:"0.74rem",padding:"0.32rem 0.75rem"})}>
             {weekTypeKey?`${WEEK_TYPE_PRESETS[weekTypeKey].emoji} ${WEEK_TYPE_PRESETS[weekTypeKey].label}`:"✨ Week Type"}
@@ -11635,7 +11638,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
     return (
       <div>
         <div style={{display:"flex",justifyContent:REDESIGN?"flex-end":"space-between",alignItems:"center",marginBottom:"0.85rem",flexWrap:"wrap",gap:"0.4rem"}}>
-          {!REDESIGN&&<span style={{fontFamily:"'Cormorant Garamond',serif",fontWeight:700,fontSize:"1.05rem",color:T.textDark}}>My Recipes</span>}
+          {!REDESIGN&&<span style={{fontFamily:"'Cormorant Garamond',serif",fontWeight:700,fontSize:"1.05rem",color:onDark.text}}>My Recipes</span>}
           <div style={{display:"flex",gap:"0.4rem"}}>
             <button onClick={()=>{setImportOpen(function(v){return !v;});setImportError("");}} style={btnS({fontSize:"0.74rem",padding:"0.32rem 0.75rem"})}>Import from URL</button>
             <button onClick={()=>setAddingType(function(v){return !v;})} style={btnP(T.sage,{fontSize:"0.74rem",padding:"0.32rem 0.75rem"})}>+ Add Recipe</button>
@@ -12074,14 +12077,14 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
 
     return(
       <div style={{background:"linear-gradient(165deg,#334967 0%,#293B56 60%,#25344B 100%)",margin:"-1.1rem -0.9rem -0.5rem",padding:"24px 20px calc(24px + env(safe-area-inset-bottom,0px))",minHeight:"100dvh"}}>
-        <SecHead emoji="🛒" title="Shopping List" sub={shoppingItems.filter(function(i){return !i.done;}).length+" items remaining"} color="#faf8f4" onBack={function(){goTab("anchor");}}/>
+        <SecHead emoji="🛒" title="Shopping List" sub={shoppingItems.filter(function(i){return !i.done;}).length+" items remaining"} color="#faf8f4" onDark onBack={function(){goTab("anchor");}}/>
 
         {shoppingItems.length>0&&(
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:"0.5rem",marginBottom:"0.65rem"}}>
             {shoppingItems.some(function(i){return i.done;})
               ? <button onClick={function(){clearCompleted();}} style={btnP(T.sage,{fontSize:"0.8rem",padding:"0.45rem 0.9rem"})}>✓ Clear completed</button>
               : <span/>}
-            <button onClick={clearAll} style={{background:"none",border:"none",cursor:"pointer",fontSize:"0.7rem",color:T.textFaint,fontWeight:600,fontFamily:"inherit",padding:"0.2rem 0.3rem"}}>Clear all</button>
+            <button onClick={clearAll} style={{background:"none",border:"none",cursor:"pointer",fontSize:"0.7rem",color:onDark.soft,fontWeight:600,fontFamily:"inherit",padding:"0.2rem 0.3rem"}}>Clear all</button>
           </div>
         )}
 
@@ -12138,8 +12141,8 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
 
         {/* Edit categories toggle (for Grocery/Costco subcategories) */}
         <div style={{marginBottom:"0.75rem"}}>
-          <button onClick={function(){setEditingCategories(function(v){return !v;});}} style={{background:"none",border:"none",cursor:"pointer",fontSize:"0.74rem",color:T.textSoft,fontWeight:600,fontFamily:"inherit",display:"flex",alignItems:"center",gap:"0.3rem",padding:"0.2rem 0"}}>
-            <Icon name="edit" size={11} color={T.textSoft}/> {editingCategories?"Done editing":"Edit subcategories"}
+          <button onClick={function(){setEditingCategories(function(v){return !v;});}} style={{background:"none",border:"none",cursor:"pointer",fontSize:"0.74rem",color:onDark.soft,fontWeight:600,fontFamily:"inherit",display:"flex",alignItems:"center",gap:"0.3rem",padding:"0.2rem 0"}}>
+            <Icon name="edit" size={11} color={onDark.soft}/> {editingCategories?"Done editing":"Edit subcategories"}
           </button>
           {editingCategories&&(
             <div style={{background:T.white,border:"1.5px solid "+T.border,borderRadius:"0.9rem",padding:"0.85rem 1rem",marginTop:"0.4rem"}}>
@@ -12185,7 +12188,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
             var isCollapsed=!!collapsedStores[st.id];
             var pendingCount=storeItems.filter(function(i){return !i.done;}).length;
             var doneCount=storeItems.length-pendingCount;
-            var storeColor=st.id==="grocery"?T.sage:st.id==="costco"?T.blue:st.id==="target"?"#cc3333":st.id==="amazon"?"#e8a838":T.sand;
+            var storeColor=st.id==="grocery"?T.sage:st.id==="costco"?T.blue:st.id==="target"?(themeName==="night"?onDark.danger:"#cc3333"):st.id==="amazon"?"#e8a838":T.sand;
             return(
               <div key={st.id} data-shopstore={st.id} style={{...card({padding:"0",marginBottom:"0.65rem",border:"1.5px solid "+(shopDragOverStore===st.id?"#4a7fa8":T.borderSoft),outline:shopDragOverStore===st.id?"2px solid #4a7fa8aa":"none",transition:"outline 0.1s,border 0.1s"})}}>
                 {/* Store header */}
@@ -13666,7 +13669,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
                   {ch.done?"✓":""}
                 </div>
                 <div style={{flex:1,fontSize:REDESIGN?"16px":"0.85rem",color:ch.done?T.textSoft:T.textDark,textDecoration:ch.done?"line-through":"none"}}>{ch.name}</div>
-                <div style={{fontSize:"0.76rem",color:"#8a6a3a",fontWeight:600}}>+{ch.pts} 🐚</div>
+                <div style={{fontSize:"0.76rem",color:T.sandDark,fontWeight:600}}>+{ch.pts} 🐚</div>
               </div>
             );
           })}
@@ -13701,7 +13704,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
                       return (
                         <div key={h.id} style={{display:"flex",alignItems:"center",gap:"0.5rem",padding:"0.3rem 0",borderBottom:"1px solid "+T.borderSoft,fontSize:"0.78rem"}}>
                           <span style={{flex:1,color:T.textDark}}>{h.reason}</span>
-                          <span style={{color:"#8a6a3a",fontSize:"0.72rem",fontWeight:600}}>+{h.pts} 🐚</span>
+                          <span style={{color:T.sandDark,fontSize:"0.72rem",fontWeight:600}}>+{h.pts} 🐚</span>
                           <span style={{color:T.textFaint,fontSize:"0.7rem",minWidth:"56px",textAlign:"right"}}>{h.date?new Date(h.date).toLocaleDateString(undefined,{month:"short",day:"numeric"}):""}</span>
                         </div>
                       );
@@ -15163,8 +15166,8 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
           )}
 
           <button onClick={function(){setShowNewModal(true);}}
-            style={{marginTop:14,width:"100%",background:"none",border:"1px dashed "+T.border,borderRadius:10,padding:"10px",fontSize:"0.75rem",color:T.textFaint,cursor:"pointer",fontFamily:"inherit",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
-            <span style={{fontSize:13,color:T.textFaint,lineHeight:1}}>+</span> Start from a template
+            style={{marginTop:14,width:"100%",background:"none",border:"1px dashed "+T.border,borderRadius:10,padding:"10px",fontSize:"0.75rem",color:REDESIGN?T.textFaint:onDark.soft,cursor:"pointer",fontFamily:"inherit",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
+            <span style={{fontSize:13,color:REDESIGN?T.textFaint:onDark.soft,lineHeight:1}}>+</span> Start from a template
           </button>
         </div>
     );
@@ -15198,11 +15201,11 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
         <div style={{padding:"18px 16px 8px",display:"flex",alignItems:"flex-end",justifyContent:"space-between"}}>
           <div style={{display:"flex",alignItems:"flex-start",gap:"6px"}}>
             <button onClick={function(){goTab("anchor");}} style={{background:"none",border:"none",cursor:"pointer",padding:"4px 4px 0 0",display:"flex",alignItems:"center",opacity:0.5,flexShrink:0,marginTop:4}}>
-              <span style={{fontSize:17,color:T.textSoft,lineHeight:1}}>←</span>
+              <span style={{fontSize:17,color:onDark.soft,lineHeight:1}}>←</span>
             </button>
             <div>
               <div style={{fontFamily:"'Cormorant Garamond',serif",fontSize:"1.5rem",fontWeight:700,color:"#faf8f4"}}>🪸 Cove</div>
-              <div style={{fontSize:"0.72rem",color:T.textSoft,marginTop:2}}>Your lists, notes, ideas, and keeps.</div>
+              <div style={{fontSize:"0.72rem",color:onDark.soft,marginTop:2}}>Your lists, notes, ideas, and keeps.</div>
             </div>
           </div>
         </div>

@@ -216,3 +216,17 @@ export function initialsFor(name) {
 
 var tokens = { color: color, tone: tone, accentTone: accentTone, page: page, gradient: gradient, radius: radius, shadow: shadow, font: font, person: person, check: check, workDayTag: workDayTag, emoji: emoji };
 export default tokens;
+
+// Text on a fixed dark surface — the Vault and Safe Harbor navy, the old
+// look's Flow shell gradient, dark banners. The theme's text tokens are made
+// for light pages, so text placed straight on these surfaces uses these
+// instead (cards on those surfaces keep the theme's tokens). Each passes at
+// least 4.5:1 on #1B2B44 / #2B3D52 / #334967 (tests/ui/contrast.test.js).
+export var onDark = {
+  text: "#FAF8F4",   // primary text
+  mid: "#DCE3EB",    // secondary text
+  soft: "#C2CDD9",   // descriptions, helper text, quiet links
+  warn: "#F3BE7A",   // warnings ("running low", "due soon")
+  accent: "#E6C88E", // gold accents (shell counts, highlights)
+  danger: "#F2A0A0", // delete marks
+};

@@ -24,7 +24,7 @@ describe("no heading that repeats the selected pill", function () {
   it("Meals and Shopping headings are behind the flag", function () {
     expect(app).toContain("{!K.rd&&<div style={{fontFamily:\"'Cormorant Garamond',serif\",fontSize:K.rd?\"1.35rem\":\"1.2rem\",fontWeight:700,color:K.rd?MEALS_TONE.ink:T.textDark,marginBottom:\"0.35rem\"}}>🗓️ Plan Next Week</div>}");
     expect(app).toContain("{!K.rd&&<h2 style={{fontFamily:\"'Cormorant Garamond',serif\",fontSize:\"1.4rem\",fontWeight:700,color:T.textDark,margin:\"0 0 0.35rem\"}}>This Week's Prep</h2>}");
-    expect(app).toContain("{!REDESIGN&&<span style={{fontFamily:\"'Cormorant Garamond',serif\",fontWeight:700,fontSize:\"1.05rem\",color:T.textDark}}>My Recipes</span>}");
+    expect(app).toContain("{!REDESIGN&&<span style={{fontFamily:\"'Cormorant Garamond',serif\",fontWeight:700,fontSize:\"1.05rem\",color:onDark.text}}>My Recipes</span>}"); // light: sits on the old look's navy shell
     expect(read("src/redesign/ShoppingFull.jsx")).not.toContain("title={emoPrefix(se, store.emoji) + store.label}");
   });
 });

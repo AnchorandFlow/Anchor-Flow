@@ -1,7 +1,7 @@
 // src/shell/SafeHarbor.jsx — Family emergency plan. "Prepared, not worried."
 import { useState, useEffect, useRef } from "react"
 import { DEFAULT_GRAB_ITEMS, DEFAULT_DATA, migrateToV2 } from "./safe-harbor-migrate.js"
-import { font } from "../design/tokens.js"
+import { font, onDark } from "../design/tokens.js"
 import { AnchorHeader, AnchorPills, AnchorBody } from "../redesign/AnchorFullView.jsx"
 import { EmojiScope } from "../redesign/FullView.jsx"
 import { formatTripRange } from "../redesign/vaultChrome.js"
@@ -287,7 +287,7 @@ function saveData(d) {
 function card(extra) { return Object.assign({ background:G.card, border:"1px solid "+G.cardBorder, borderRadius:8, padding:"16px 18px", marginBottom:14 }, extra || {}) }
 function inp(extra)  { return Object.assign({ background:"rgba(26,46,61,0.05)", border:"1px solid "+G.goldBorder, borderRadius:8, padding:"8px 12px", color:"#1a2e3d", fontFamily:SANS, fontSize:13, outline:"none", width:"100%", boxSizing:"border-box" }, extra || {}) }
 function goldBtn(extra)  { return Object.assign({ background:G.gold, color:G.navy, border:"none", borderRadius:9, padding:"9px 20px", fontFamily:SANS, fontSize:13, fontWeight:700, cursor:"pointer" }, extra || {}) }
-function ghostBtn(extra) { return Object.assign({ background:"none", color:"#4a6275", border:"1px solid rgba(250,248,244,0.2)", borderRadius:9, padding:"9px 20px", fontFamily:SANS, fontSize:13, cursor:"pointer" }, extra || {}) }
+function ghostBtn(extra) { return Object.assign({ background:"none", color:onDark.soft, border:"1px solid rgba(250,248,244,0.2)", borderRadius:9, padding:"9px 20px", fontFamily:SANS, fontSize:13, cursor:"pointer" }, extra || {}) }
 
 // ── Print styles ──────────────────────────────────────────────────────────────
 var PRINT_CSS = "@media print { .af-sh-no-print { display:none !important; } .af-sh-print { color:#000 !important; background:#fff !important; } }"
@@ -575,7 +575,7 @@ export default function SafeHarbor(props) {
       ) : (
       <div style={{ marginBottom:16, paddingBottom:14, borderBottom:"1px solid rgba(200,169,110,0.15)" }}>
         <div style={{ fontFamily:SERIF, fontSize:26, fontWeight:700, color:"#faf8f4", lineHeight:1 }}>⚓ Safe Harbor</div>
-        <div style={{ fontSize:12, color:G.muted, marginTop:5, lineHeight:1.5 }}>Your family's quiet plan for when life gets loud.</div>
+        <div style={{ fontSize:12, color:onDark.soft, marginTop:5, lineHeight:1.5 }}>Your family's quiet plan for when life gets loud.</div>
         {data.lastReviewed && <div style={{ fontSize:11, color:G.gold, marginTop:4, opacity:0.7 }}>Last reviewed {data.lastReviewed}</div>}
       </div>
       )}
@@ -592,7 +592,7 @@ export default function SafeHarbor(props) {
           return (
             <div key={t.id} onClick={function() { setTab(t.id) }}
               style={{ flex:1, padding:"8px 4px", borderRadius:9, textAlign:"center", cursor:"pointer",
-                background:on?G.gold:"transparent", color:on?G.navy:"rgba(250,248,244,0.35)",
+                background:on?G.gold:"transparent", color:on?G.navy:onDark.soft,
                 fontWeight:on?700:400, fontSize:13, transition:"all .15s", fontFamily:SANS }}>
               {t.label}
             </div>
@@ -960,12 +960,12 @@ export default function SafeHarbor(props) {
           <div style={{ textAlign:"center", padding:"14px 0 2px", borderTop:"0.5px solid rgba(26,46,61,0.08)", marginTop:6 }}>
             <div
               onClick={restoreDefaults}
-              style={{ fontSize:12, color:"#4a6275", cursor:"pointer", marginBottom:10, display:"inline-block" }}
+              style={{ fontSize:12, color:onDark.soft, cursor:"pointer", marginBottom:10, display:"inline-block" }}
               onMouseEnter={function(e) { e.currentTarget.style.color = G.sea }}
-              onMouseLeave={function(e) { e.currentTarget.style.color = "#4a6275" }}>
+              onMouseLeave={function(e) { e.currentTarget.style.color = onDark.soft }}>
               ↩ Restore default items
             </div>
-            <div style={{ fontSize:10, color:"rgba(250,248,244,0.2)" }}>
+            <div style={{ fontSize:10, color:onDark.soft }}>
               Default items sourced from ready.gov ·{" "}
               <a href="https://www.ready.gov/kit" target="_blank" rel="noopener noreferrer" style={{ color:G.sea }}>ready.gov/kit</a>
             </div>
