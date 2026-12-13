@@ -19467,15 +19467,23 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
   const moreVisible=TABS.filter(t=>MORE_TABS.includes(t.id)&&(t.id==="settings"||!sections||sections[t.id]!==false));
   const activeInMore=!PRIMARY_TABS.includes(tab)&&tab!=="anchor";
 
+  // Page-wide defaults follow the look on screen: the new look is a fixed
+  // light design (RD_T) whatever theme is picked; the old look follows the
+  // theme. Field text is a DEFAULT, not !important — a field's own colour
+  // wins (it used to be forced to the theme's dark text, so fields on dark
+  // surfaces such as the Vault's navy got black text on navy, and Night's
+  // near-white was forced onto the new look's white fields).
+  const PAGE_T = REDESIGN ? RD_T : T;
   return(
     <>
       <style>{`
         *{box-sizing:border-box;margin:0;padding:0}
-        body{background:${T.bg};font-family:'DM Sans',sans-serif;color:${T.textDark};transition:background 0.3s,color 0.3s}
-        input,select,textarea{font-family:'DM Sans',sans-serif!important;color:${T.textDark}!important}
-        input[type="date"],input[type="time"]{color-scheme:${themeName==="night"?"dark":"light"}}
+        body{background:${PAGE_T.bg};font-family:'DM Sans',sans-serif;color:${PAGE_T.textDark};transition:background 0.3s,color 0.3s}
+        input,select,textarea{font-family:'DM Sans',sans-serif!important}
+        input,select,textarea{color:${PAGE_T.textDark}}
+        input[type="date"],input[type="time"]{color-scheme:${!REDESIGN&&themeName==="night"?"dark":"light"}}
         input:focus,select:focus,textarea:focus{border-color:${T.blue}!important;box-shadow:0 0 0 3px ${T.blue}22!important;outline:none}
-        select option{background:${T.surface};color:${T.textDark}}
+        select option{background:${PAGE_T.surface};color:${PAGE_T.textDark}}
         ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:${T.bgAlt}}::-webkit-scrollbar-thumb{background:${T.blueLight};border-radius:4px}
         html, body { overflow-x: hidden; width: 100%; }
         @keyframes fu{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}.fu{animation:fu 0.22s ease both}
