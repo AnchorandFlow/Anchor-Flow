@@ -1,6 +1,10 @@
 #!/bin/bash
 set -e
 
+# Run from the project folder wherever this is called from
+# (the project lives in ~/Projects/anchor-and-flow, outside iCloud).
+cd "$(dirname "$0")"
+
 # ── Double-run guard ──────────────────────────────────────────────────────────
 # Read through this script top to bottom: git commit is called exactly once,
 # inside one `if`, no loop, no recursion — nothing INSIDE deploy.sh causes a
