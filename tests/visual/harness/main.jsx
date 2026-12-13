@@ -222,6 +222,85 @@ function measure() {
 // fonts=1: type audit of everything visible on the page (tab panel, nav,
 // footer, overlays). For each element that holds its own text: the first
 // font family the browser resolved from its stack, size, weight, style.
+// contrast=1: every visible piece of text — text nodes, field values,
+// placeholders, selects, contenteditable — with its WCAG contrast ratio
+// against the colour actually behind it (see-through layers blended,
+// gradients averaged; anything over an image is skipped). Returns the pieces
+// under 3:1 (placeholders: under 2:1), each marked dark:true when the
+// background is dark (relative luminance < 0.2).
+function contrastAudit() {
+  function parse(c) {
+    var m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)/.exec(c || "");
+    if (!m) return null;
+    var a = m[4] == null ? 1 : (/%$/.test(m[4]) ? parseFloat(m[4]) / 100 : parseFloat(m[4]));
+    return { r: +m[1], g: +m[2], b: +m[3], a: a };
+  }
+  function over(top, base) { var a = top.a; return { r: top.r * a + base.r * (1 - a), g: top.g * a + base.g * (1 - a), b: top.b * a + base.b * (1 - a), a: 1 }; }
+  function lum(c) { function ch(v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); } return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b); }
+  function ratio(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  function hex(c) { return "#" + [c.r, c.g, c.b].map(function (v) { return Math.round(v).toString(16).padStart(2, "0"); }).join(""); }
+  function background(el) {
+    var layers = [];
+    for (var e = el; e; e = e.parentElement) {
+      var cs = getComputedStyle(e);
+      var img = cs.backgroundImage;
+      if (img && img !== "none") {
+        if (/url\(/.test(img)) return null; // a picture behind the text: can't judge
+        var stops = (img.match(/rgba?\([^)]*\)/g) || []).map(parse).filter(Boolean);
+        if (stops.length) {
+          var avg = stops.reduce(function (s, c) { return { r: s.r + c.r / stops.length, g: s.g + c.g / stops.length, b: s.b + c.b / stops.length, a: s.a + c.a / stops.length }; }, { r: 0, g: 0, b: 0, a: 0 });
+          layers.push(avg);
+          if (avg.a >= 0.99) break;
+        }
+      }
+      var c = parse(cs.backgroundColor);
+      if (c && c.a > 0) { layers.push(c); if (c.a >= 0.99) break; }
+    }
+    var base = { r: 255, g: 255, b: 255, a: 1 };
+    for (var i = layers.length - 1; i >= 0; i--) base = over(layers[i], base);
+    return base;
+  }
+  function visible(el) {
+    if (!el.getClientRects().length) return false;
+    var cs = getComputedStyle(el);
+    if (cs.visibility === "hidden" || cs.display === "none") return false;
+    for (var e = el; e; e = e.parentElement) { if (parseFloat(getComputedStyle(e).opacity) < 0.05) return false; }
+    var r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+  function label(el) { var t = el.closest("[data-testid]"); return t ? t.getAttribute("data-testid") : ""; }
+  // Emoji draw in their own colours, so their CSS colour doesn't matter.
+  var EMOJI_ONLY = /^[\s\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D\u20E3#*0-9]*$/u;
+  function hasLetters(t) { var s = String(t || "").trim(); return !!s && !EMOJI_ONLY.test(s); }
+  var out = [], seen = 0;
+  Array.from(root().querySelectorAll("*")).forEach(function (el) {
+    if (el.closest("svg") || el.closest("[aria-hidden=true]") || el.tagName === "SCRIPT" || el.tagName === "STYLE") return;
+    var field = el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT";
+    if (field && /^(checkbox|radio|range|color|hidden|file|button|submit|reset|image)$/i.test(el.type || "")) return;
+    var ownText = Array.from(el.childNodes).some(function (n) { return n.nodeType === 3 && n.textContent.trim(); });
+    if (!field && !ownText && !el.isContentEditable) return;
+    if (!visible(el)) return;
+    var bg = background(el);
+    if (!bg) return;
+    var cs = getComputedStyle(el);
+    var checks = [];
+    var kind = field ? (el.tagName === "SELECT" ? "select" : "field") : el.isContentEditable ? "editable" : "text";
+    // Fields: always check the colour typed text gets, even while empty.
+    var shown = field ? (el.value || (el.options && el.selectedIndex >= 0 && el.options[el.selectedIndex] ? el.options[el.selectedIndex].text : "") || "(typed text)") : Array.from(el.childNodes).filter(function (n) { return n.nodeType === 3; }).map(function (n) { return n.textContent; }).join(" ");
+    if (field || hasLetters(shown)) checks.push({ kind: kind, color: cs.color, text: shown, min: 3 });
+    if (field && el.tagName !== "SELECT" && !el.value && el.placeholder) checks.push({ kind: "placeholder", color: getComputedStyle(el, "::placeholder").color, text: el.placeholder, min: 2 });
+    checks.forEach(function (c) {
+      var fg = parse(c.color);
+      if (!fg) return;
+      seen++;
+      var f = fg.a < 1 ? over(fg, bg) : fg;
+      var r = ratio(f, bg);
+      if (r < c.min) out.push({ kind: c.kind, tag: el.tagName.toLowerCase(), tid: label(el), text: String(c.text || "").replace(/\s+/g, " ").trim().slice(0, 40), fg: hex(f), bg: hex(bg), ratio: Math.round(r * 100) / 100, dark: lum(bg) < 0.2 });
+    });
+  });
+  return { checked: seen, low: out };
+}
+
 function fontAudit() {
   var vw = document.documentElement.clientWidth, vh = window.innerHeight;
   var rows = [];
@@ -322,7 +401,7 @@ async function run() {
       el.click();
       await wait(500);
     }
-    out[label] = params.get("fonts") === "1" ? fontAudit() : params.get("measure") === "1" ? measure() : (params.get("scope") === "root" ? root().innerHTML : panel().innerHTML);
+    out[label] = params.get("contrast") === "1" ? contrastAudit() : params.get("fonts") === "1" ? fontAudit() : params.get("measure") === "1" ? measure() : (params.get("scope") === "root" ? root().innerHTML : panel().innerHTML);
   }
   if (params.get("shot") === "1") { document.title = "READY"; return; }
   if ((params.get("measure") === "1" || params.get("fonts") === "1") && window.parent !== window) {
