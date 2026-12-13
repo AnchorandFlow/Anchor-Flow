@@ -134,6 +134,7 @@ import QuickCaptureFab from "./components/QuickCaptureFab.jsx"
 import { saveHouseholdExport } from "./lib/householdExport.js"
 import { sortSubjects, moveSubject, moveSubjectTo, sortBySubject, moveSubjectAmong, moveSubjectByName, applyOrder } from "./lib/subjectOrder.js"
 import { reorderRowProps } from "./lib/reorderDrag.js"
+import LineIcon, { LINE_ICONS, lineIconId } from "./components/LineIcon.jsx"
 import { stampMonthMeals, guardMonthMealsPush } from "./lib/monthMeals.js"
 import { householdTimeZone, weekStartSunday, rolloverNeeded } from "./lib/householdTime.js"
 import FocusBlockMount, { FocusBlockStart, FocusTimeRecords } from "./components/FocusBlock.jsx"
@@ -2272,7 +2273,7 @@ function SettingsTab({people,setPeople,familyProfile,setFamilyProfile,workSchedu
   }
   function Toggle({on,onToggle,color}){
     return(
-      <button onClick={onToggle} style={{width:44,height:24,borderRadius:"2rem",border:"none",cursor:"pointer",background:on?(color||T.sage):T.border,position:"relative",transition:"background 0.22s",flexShrink:0}}>
+      <button type="button" role="switch" aria-checked={!!on} onClick={onToggle} style={{width:44,height:24,borderRadius:"2rem",border:"none",cursor:"pointer",background:on?(color||T.sage):T.border,position:"relative",transition:"background 0.22s",flexShrink:0}}>
         <div style={{position:"absolute",top:3,left:on?23:3,width:18,height:18,borderRadius:"50%",background:"#fff",transition:"left 0.2s",boxShadow:"0 1px 4px rgba(0,0,0,0.2)"}}/>
       </button>
     );
@@ -16616,7 +16617,14 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
       }
 
       // ── Loops — ported from the original LighthouseTab's LoopsArea, unchanged ──
-      var LOOP_ICONS = ["📚","📖","✏️","📐","🔬","🗺️","🎨","🎵","🏃","🌿","📝","⭐","🧩","💬","🔤","🧮"];
+      // Line icons (src/components/LineIcon.jsx): always shown, whatever the
+      // emoji setting. New loops save the icon id ("book"); loops saved with
+      // an emoji keep it and show its matching line icon (lineIconId).
+      var LOOP_ICONS = LINE_ICONS.map(function(i){ return i.id; });
+      function loopIconPicker(selIcon) {
+        var sel = lineIconId(selIcon);
+        return <div data-testid="loop-icon-picker" style={lhIn({ display:"flex", gap:"0.35rem", flexWrap:"wrap" })}>{LINE_ICONS.map(function(ic){ var on = sel===ic.id; return <button type="button" key={ic.id} data-testid={"loop-icon-" + ic.id} aria-label={ic.label} aria-pressed={on} title={ic.label} onClick={function(){ fSetLive("icon", ic.id); }} style={lhIn({ background:on?LC.seaglass+"33":"transparent", border:"1.5px solid "+(on?LC.seaglass:"#D8D2C4"), borderRadius:"0.6rem", width:44, height:44, cursor:"pointer", display:"inline-flex", alignItems:"center", justifyContent:"center", color:on?LC.seaglass:"#3a3a34", padding:0 })}><LineIcon name={ic.id} size={22}/></button>; })}</div>;
+      }
       function lhUpNextLocal(items) {
         if (!Array.isArray(items)) return null;
         for (var i=0;i<items.length;i++) { if (items[i].status==="todo"||items[i].status==="later") return items[i]; }
@@ -16630,7 +16638,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
           return formCard(
             <div>
               {fieldRow("Loop name *", <input defaultValue={fv("name","")} onChange={fSet("name")} placeholder="e.g. Morning Loop" style={inp()} autoFocus/>)}
-              {fieldRow("Icon", <div style={lhIn({ display:"flex", gap:"0.4rem", flexWrap:"wrap" })}>{LOOP_ICONS.map(function(ic){ return <button type="button" key={ic} onClick={function(){ fSetLive("icon", ic); }} style={lhIn({ background:selIcon===ic?LC.seaglass+"33":"transparent", border:"1.5px solid "+(selIcon===ic?LC.seaglass:"#D8D2C4"), borderRadius:"0.5rem", width:34, height:34, cursor:"pointer", fontSize:"1rem" })}>{ic}</button>; })}</div>)}
+              {fieldRow("Icon", loopIconPicker(selIcon))}
               {fieldRow("Colour", <div style={lhIn({ display:"flex", gap:"0.4rem" })}>{loopTints.map(function(tint){ return <button type="button" key={tint} onClick={function(){ fSetLive("tint", tint); }} style={lhIn({ width:24, height:24, borderRadius:"50%", background:tint, border:selTint===tint?"3px solid "+LC.navy:"2px solid transparent", cursor:"pointer" })}/>; })}</div>)}
               {formBtns(function(){ if(!nameTrim) return; applyHs({ loops: lhLoops.concat([{ id:uid(), name:nameTrim, icon:selIcon, tint:selTint, items:[] }]) }); closeForm(); })}
             </div>
@@ -16655,7 +16663,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
         var isEditing = lhEditId === loop.id && lhAddMode === "edit-loop";
         var doneCount = items.filter(function(it){ return it.status==="done"; }).length;
         return (
-          <SectionShell tabName="plan-loops" sectionName={loop.id} emoji={loop.icon||"🔁"} title={loop.name} defaultOpen={false}
+          <SectionShell tabName="plan-loops" sectionName={loop.id} emoji={<span data-testid={"loop-icon-shown-" + loop.id} style={lhIn({ display:"inline-flex", color:"currentColor" })}><LineIcon name={loop.icon} size={18}/></span>} title={loop.name} defaultOpen={false}
             right={items.length>0 ? <span style={lhIn({ fontSize:"0.68rem", color:"#8a8578", flexShrink:0 })}>{doneCount}/{items.length}</span> : null}>
             {isEditing ? (
               (function(){
@@ -16663,7 +16671,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
                 return formCard(
                   <div>
                     {fieldRow("Name", <input defaultValue={fv("name","")} onChange={fSet("name")} style={inp()} autoFocus/>)}
-                    {fieldRow("Icon", <div style={lhIn({ display:"flex", gap:"0.4rem", flexWrap:"wrap" })}>{LOOP_ICONS.map(function(ic){ return <button type="button" key={ic} onClick={function(){ fSetLive("icon", ic); }} style={lhIn({ background:selIcon===ic?LC.seaglass+"33":"transparent", border:"1.5px solid "+(selIcon===ic?LC.seaglass:"#D8D2C4"), borderRadius:"0.5rem", width:34, height:34, cursor:"pointer", fontSize:"1rem" })}>{ic}</button>; })}</div>)}
+                    {fieldRow("Icon", loopIconPicker(selIcon))}
                     {formBtns(function(){ if(!nameTrim) return; applyHsLoopUpdate(loop.id, { name:nameTrim, icon:selIcon, tint:selTint }); closeForm(); })}
                   </div>
                 );

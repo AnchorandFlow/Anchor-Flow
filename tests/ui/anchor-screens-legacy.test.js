@@ -23,7 +23,7 @@ var golden = unstampAll(JSON.parse(fs.readFileSync(ANCHOR_GOLDEN, "utf8")));
 var live = null;
 
 describe.skipIf(!CHROME)("Anchor full views — af_redesign off is unchanged", function () {
-  beforeAll(async function () { live = unstampAll(await captureAll({ redesign: false, anchor: true, steps: ANCHOR_LEGACY_STEPS })); }, 600000);
+  beforeAll(async function () { live = unstampAll(await captureAll({ redesign: false, anchor: true, steps: ANCHOR_LEGACY_STEPS })); }, 1800000); // ~40 page loads; a busy machine needs the room
 
   it("captures every screen and sub-section in the golden", function () {
     var expected = [];

@@ -184,12 +184,37 @@ export function EmojiScope(props) {
   useLayoutEffect(function () {
     var root = ref.current;
     if (!on || !root || typeof document === "undefined") return undefined;
+    // Never empty a control: if dropping the emoji would leave a button, tab,
+    // option, link, label or anything clickable with nothing to show (an
+    // icon picker, an emoji-only chip), the emoji stays.
+    var CONTROL = 'button,[role="button"],[role="tab"],[role="option"],[role="checkbox"],[role="radio"],[role="switch"],option,a,label,select,summary';
+    function controlOf(el) {
+      var c = el.closest(CONTROL);
+      if (c && root.contains(c)) return c;
+      for (var e = el, i = 0; e && e !== root && i < 4; i++, e = e.parentElement) {
+        if (getComputedStyle(e).cursor === "pointer") return e;
+      }
+      return null;
+    }
+    function wouldBlank(node) {
+      var c = node.parentElement && controlOf(node.parentElement);
+      if (!c) return false;
+      if (c.querySelector("svg,img,canvas,video,input,textarea,select")) return false;
+      var tw = document.createTreeWalker(c, NodeFilter.SHOW_TEXT), t;
+      while ((t = tw.nextNode())) {
+        if (t === node) continue;
+        if (String(stripDecorativeEmoji(t.nodeValue) || "").trim()) return false;
+      }
+      return true;
+    }
     function sweep() {
       var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       var n;
       while ((n = w.nextNode())) {
         var next = stripDecorativeEmoji(n.nodeValue);
-        if (next !== n.nodeValue) n.nodeValue = next;
+        if (next === n.nodeValue) continue;
+        if (!String(next).trim() && wouldBlank(n)) continue; // keep: it's all the control shows
+        n.nodeValue = next;
       }
     }
     sweep();

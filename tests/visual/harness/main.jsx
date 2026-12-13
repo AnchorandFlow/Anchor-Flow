@@ -228,6 +228,32 @@ function measure() {
 // gradients averaged; anything over an image is skipped). Returns the pieces
 // under 3:1 (placeholders: under 2:1), each marked dark:true when the
 // background is dark (relative luminance < 0.2).
+// blank=1: visible controls (buttons, tabs, options, links, labels, chips —
+// anything clickable) that show nothing: no text, no icon, no image. Each
+// gets a stable DOM path, so a run with emojis off can be compared with a
+// run with emojis on — a control blank only with emojis off was emptied by
+// the emoji setting.
+function blankAudit() {
+  var SEL = 'button,[role="button"],[role="tab"],[role="option"],[role="checkbox"],[role="radio"],option,a,label,summary';
+  function path(el) { var p = []; for (var e = el; e && e !== root(); e = e.parentElement) { var i = 0, s = e; while ((s = s.previousElementSibling)) i++; p.unshift(e.tagName.toLowerCase() + i); } return p.join(">"); }
+  function shows(el) {
+    if (el.querySelector("svg,img,canvas,video,input,textarea,select")) return true;
+    if ((el.textContent || "").replace(/[\s​-‍️]/g, "")) return true;
+    var cs = getComputedStyle(el);
+    if (cs.backgroundImage && cs.backgroundImage !== "none") return true;
+    // a drawn shape inside (a switch knob, a colour dot) is something shown
+    return Array.from(el.querySelectorAll("*")).some(function (c) { var r = c.getBoundingClientRect(), b = getComputedStyle(c); return r.width >= 4 && r.height >= 4 && !c.textContent.trim() && b.backgroundColor !== "rgba(0, 0, 0, 0)"; });
+  }
+  var cands = Array.from(root().querySelectorAll(SEL));
+  Array.from(root().querySelectorAll("div,span,li")).forEach(function (e) { if (getComputedStyle(e).cursor === "pointer" && !e.closest(SEL)) cands.push(e); });
+  return cands.filter(function (el) {
+    if (el.closest("[aria-hidden=true]")) return false;
+    var r = el.getBoundingClientRect();
+    if (!r.width || !r.height || getComputedStyle(el).visibility === "hidden") return false;
+    return !shows(el);
+  }).map(function (el) { var t = el.closest("[data-testid]"); return { path: path(el), tid: t ? t.getAttribute("data-testid") : "", html: el.outerHTML.slice(0, 160) }; });
+}
+
 function contrastAudit() {
   function parse(c) {
     var m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)/.exec(c || "");
@@ -401,7 +427,7 @@ async function run() {
       el.click();
       await wait(500);
     }
-    out[label] = params.get("contrast") === "1" ? contrastAudit() : params.get("fonts") === "1" ? fontAudit() : params.get("measure") === "1" ? measure() : (params.get("scope") === "root" ? root().innerHTML : panel().innerHTML);
+    out[label] = params.get("blank") === "1" ? blankAudit() : params.get("contrast") === "1" ? contrastAudit() : params.get("fonts") === "1" ? fontAudit() : params.get("measure") === "1" ? measure() : (params.get("scope") === "root" ? root().innerHTML : panel().innerHTML);
   }
   if (params.get("shot") === "1") { document.title = "READY"; return; }
   if ((params.get("measure") === "1" || params.get("fonts") === "1") && window.parent !== window) {

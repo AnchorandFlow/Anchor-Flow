@@ -41,7 +41,7 @@ describe.skipIf(!CHROME)("Anchor full views — af_redesign on, 390px phone", fu
     var back = { home: [["back", "#fullview-back"]], settings: [["back", "#fullview-back"]] };
     freeBack = await captureAll({ redesign: true, anchor: true, scope: "root", steps: back });
     plusBack = await captureAll({ redesign: true, anchor: true, scope: "root", plus: true, steps: back });
-  }, 900000);
+  }, 1800000); // ~60 page loads; a busy machine needs the room
 
   SCREENS.forEach(function (tab) {
     ANCHOR_REDESIGN_STEPS[tab].forEach(function (step) {

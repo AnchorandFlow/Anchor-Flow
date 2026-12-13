@@ -58,12 +58,34 @@ export var ANCHOR_LEGACY_STEPS = Object.assign(
   }
 );
 
+// Headless Chrome now and then stalls on a page and ignores SIGTERM, and its
+// helper processes keep stdout open — execFile's own timeout then never
+// fires its callback and the whole suite hangs. So: start Chrome in its own
+// process group, and at the time limit SIGKILL the group and give up.
 function run(file, args, timeout) {
   return new Promise(function (resolve, reject) {
-    execFile(file, args, { maxBuffer: 256 * 1024 * 1024, timeout: timeout || 90000 }, function (err, stdout) {
+    var done = false, child;
+    var timer = setTimeout(function () {
+      if (done) return; done = true;
+      try { process.kill(-child.pid, "SIGKILL"); } catch (e) { try { child.kill("SIGKILL"); } catch (e2) { /* gone */ } }
+      reject(new Error("chrome timed out after " + Math.round((timeout || 90000) / 1000) + "s"));
+    }, timeout || 90000);
+    child = execFile(file, args, { maxBuffer: 256 * 1024 * 1024, detached: true }, function (err, stdout) {
+      if (done) return; done = true; clearTimeout(timer);
       if (err) reject(err); else resolve(stdout);
     });
   });
+}
+
+// One retry when Chrome stalls (see run) — a stall is the browser, not the page.
+// A retry gets a fresh profile: a killed Chrome can leave its profile locked.
+function freshProfile(args) {
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), "af-harness-"));
+  return args.map(function (a) { return /^--user-data-dir=/.test(a) ? "--user-data-dir=" + dir : a; });
+}
+async function runPage(args, timeout) {
+  try { return await run(CHROME, args, timeout); }
+  catch (e) { if (!/timed out/.test(String(e.message))) throw e; return await run(CHROME, freshProfile(args), timeout); }
 }
 
 export async function startServer() {
@@ -80,8 +102,10 @@ function chromeArgs(extra) {
 
 export async function captureScreen(baseUrl, tab, steps, opts) {
   var o = opts || {};
-  var q = "tab=" + encodeURIComponent(tab) + "&hh=" + (o.redesign ? "beta" : "other") + (o.emojis ? "&emojis=1" : "") + (o.anchor ? "&anchor=1" : "") + (o.plus ? "&plus=1" : "") + (o.me ? "&me=" + o.me : "") + (o.gcal ? "&gcal=" + o.gcal : "") + (o.apifail ? "&apifail=" + o.apifail : "") + (o.seed ? "&seed=" + encodeURIComponent(JSON.stringify(o.seed)) : "") + (o.scope ? "&scope=" + o.scope : "") + (o.contrast ? "&contrast=1" : "") + (o.fresh ? "&fresh=1" : "") + (o.hhsync ? "&hhsync=1" + (o.t0 ? "&t0=" + encodeURIComponent(o.t0) : "") : "") + "&steps=" + encodeURIComponent(JSON.stringify(steps));
-  var html = await run(CHROME, chromeArgs(["--window-size=500,900", "--virtual-time-budget=30000", "--dump-dom", baseUrl + "?" + q]), 120000);
+  var q = "tab=" + encodeURIComponent(tab) + "&hh=" + (o.redesign ? "beta" : "other") + (o.emojis ? "&emojis=1" : "") + (o.anchor ? "&anchor=1" : "") + (o.plus ? "&plus=1" : "") + (o.me ? "&me=" + o.me : "") + (o.gcal ? "&gcal=" + o.gcal : "") + (o.apifail ? "&apifail=" + o.apifail : "") + (o.seed ? "&seed=" + encodeURIComponent(JSON.stringify(o.seed)) : "") + (o.scope ? "&scope=" + o.scope : "") + (o.blank ? "&blank=1" : "") + (o.contrast ? "&contrast=1" : "") + (o.fresh ? "&fresh=1" : "") + (o.hhsync ? "&hhsync=1" + (o.t0 ? "&t0=" + encodeURIComponent(o.t0) : "") : "") + "&steps=" + encodeURIComponent(JSON.stringify(steps));
+  var pageArgs = chromeArgs(["--window-size=500,900", "--virtual-time-budget=30000", "--dump-dom", baseUrl + "?" + q]);
+  var html = await runPage(pageArgs, 120000);
+  if (html.indexOf('id="__capture"') < 0) html = await runPage(freshProfile(pageArgs), 120000); // stalled once: try again
   var m = html.match(/<script type="application\/json" id="__capture">([^<]*)<\/script>/);
   if (!m) throw new Error("no capture for " + tab + " (page never finished)");
   var res = JSON.parse(decodeURIComponent(m[1]));
@@ -113,7 +137,7 @@ export async function screenshot(baseUrl, tab, file, opts) {
   var q = "tab=" + encodeURIComponent(tab) + "&hh=" + (o.redesign ? "beta" : "other") + (o.emojis ? "&emojis=1" : "") + (o.anchor ? "&anchor=1" : "") + (o.seed ? "&seed=" + encodeURIComponent(JSON.stringify(o.seed)) : "") + (o.hour != null ? "&hour=" + o.hour : "") + (o.plus ? "&plus=1" : "") + (o.me ? "&me=" + o.me : "") + (o.gcal ? "&gcal=" + o.gcal : "") + (o.apifail ? "&apifail=" + o.apifail : "") + "&shot=1&steps=" + encodeURIComponent(JSON.stringify(o.steps || [])) ;
   var frameUrl = baseUrl + "?" + q;
   var wrapper = baseUrl.replace(/\/$/, "") + "/frame.html?src=" + encodeURIComponent(frameUrl) + "&w=" + (o.width || 390) + "&h=" + (o.height || 1600);
-  await run(CHROME, chromeArgs(["--window-size=" + ((o.width || 390) + 40) + "," + (o.height || 1600), "--virtual-time-budget=30000", "--screenshot=" + file, wrapper]), 120000);
+  await runPage(chromeArgs(["--window-size=" + ((o.width || 390) + 40) + "," + (o.height || 1600), "--virtual-time-budget=30000", "--screenshot=" + file, wrapper]), 120000);
 }
 
 // Redesign (flag on) walk: every pill / sub-section of each screen.
@@ -151,7 +175,7 @@ export async function measureScreen(baseUrl, tab, steps, opts) {
   var w = o.width || 390;
   var q = "tab=" + encodeURIComponent(tab) + "&hh=" + (o.redesign === false ? "other" : "beta") + (o.emojis ? "&emojis=1" : "") + (o.anchor ? "&anchor=1" : "") + "&measure=1&steps=" + encodeURIComponent(JSON.stringify(steps));
   var wrapper = baseUrl.replace(/\/$/, "") + "/frame.html?src=" + encodeURIComponent(baseUrl + "?" + q) + "&w=" + w + "&h=900";
-  var html = await run(CHROME, chromeArgs(["--window-size=" + (w + 40) + ",900", "--virtual-time-budget=30000", "--dump-dom", wrapper]), 120000);
+  var html = await runPage(chromeArgs(["--window-size=" + (w + 40) + ",900", "--virtual-time-budget=30000", "--dump-dom", wrapper]), 120000);
   var m = html.match(/<script type="application\/json" id="__capture">([^<]*)<\/script>/);
   if (!m) throw new Error("no measurement for " + tab);
   var res = JSON.parse(decodeURIComponent(m[1]));
