@@ -132,7 +132,8 @@ import PlusModal from "./billing/PlusModal.jsx"
 import FocusToolsMount, { openFocusTools } from "./components/FocusToolsScreen.jsx"
 import QuickCaptureFab from "./components/QuickCaptureFab.jsx"
 import { saveHouseholdExport } from "./lib/householdExport.js"
-import { sortSubjects, moveSubject, moveSubjectTo, sortBySubject } from "./lib/subjectOrder.js"
+import { sortSubjects, moveSubject, moveSubjectTo, sortBySubject, moveSubjectAmong, moveSubjectByName, applyOrder } from "./lib/subjectOrder.js"
+import { reorderRowProps } from "./lib/reorderDrag.js"
 import { stampMonthMeals, guardMonthMealsPush } from "./lib/monthMeals.js"
 import { householdTimeZone, weekStartSunday, rolloverNeeded } from "./lib/householdTime.js"
 import FocusBlockMount, { FocusBlockStart, FocusTimeRecords } from "./components/FocusBlock.jsx"
@@ -15972,7 +15973,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
           return (
             <>
             {/* Focus tools › Focus timer — renders nothing unless this person turned it on */}
-            <FocusBlockStart kidId={activeChild} kidName={childPerson ? childPerson.name : ""}
+            <FocusBlockStart kidId={activeChild} kidName={childPerson ? childPerson.name : ""} onSaveOrder={function(names){ saveSubjectRecords(applyOrder(subjectRecords, names)); }}
               subjects={subjectNameList.map(function(sn){ return { subject:sn, note: dueTodayOrOverdue.filter(function(h){ return h.subj===sn; }).map(function(h){ return h.task; }).join("; ") }; })}/>
             <SectionShell tabName="plan-today" sectionName="homework" emoji="✏️" title="Homework Due Today" defaultOpen={true}>
               {lhAddMode !== "hw" && <button type="button" onClick={function(){ openAdd("hw",{ due:todayIso }); }} style={btnP(LC.seaglass,{ fontSize:"0.82rem", marginBottom:"0.85rem" })}>+ Add Homework</button>}
@@ -16021,7 +16022,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
         return (
           <div>
             {/* Focus tools › Focus timer — renders nothing unless this person turned it on */}
-            <FocusBlockStart kidId={activeChild} kidName={childPerson ? childPerson.name : ""}
+            <FocusBlockStart kidId={activeChild} kidName={childPerson ? childPerson.name : ""} onSaveOrder={function(names){ saveSubjectRecords(applyOrder(subjectRecords, names)); }}
               subjects={subjectNameList.map(function(sn){ return { subject:sn, note: entries.filter(function(e){ return e && e.subject===sn; }).map(function(e){ return [e.title, e.notes].filter(function(x){ return x && String(x).trim(); }).join(" — "); }).filter(Boolean).join("; ") }; })}/>
             <SectionShell tabName="plan-today" sectionName="attendance" emoji="📋" title="Attendance Today" defaultOpen={true}>
               <div style={lhIn({ display:"flex", gap:"0.4rem" })}>
@@ -16060,9 +16061,20 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
               )}
 
               {entries.length === 0 && lhAddMode !== "today-entry" && <div style={lhIn({ color:"#9a9488", textAlign:"center", padding:"1.5rem 0", fontSize:"0.85rem" })}>Nothing planned for today yet.</div>}
-              {sortBySubject(entries, function(e){ return e && e.subject; }, subjectRecords).map(function(e) {
+              {(function(){
+                // Reorder from Today: the arrows / press-and-hold move this
+                // subject in the child's saved order (Curriculum, Week, timer
+                // all follow it — src/lib/subjectOrder.js).
+                var todaySorted = sortBySubject(entries, function(e){ return e && e.subject; }, subjectRecords);
+                var shownNames = todaySorted.map(function(e){ return e.subject; });
+                var savedShown = shownNames.filter(function(n, i){ return shownNames.indexOf(n) === i && subjectRecords.some(function(r){ return String(r.subject||"").trim().toLowerCase() === String(n||"").trim().toLowerCase(); }); });
+                function moveToday(name, dir){ var next = moveSubjectAmong(subjectRecords, shownNames, name, dir); if (next) saveSubjectRecords(next); }
+                function dropToday(from, to){ var next = moveSubjectByName(subjectRecords, from, to); if (next) saveSubjectRecords(next); }
+                return todaySorted.map(function(e) {
+                var si = savedShown.map(function(n){ return n.toLowerCase(); }).indexOf(String(e.subject||"").trim().toLowerCase());
+                var canMove = savedShown.length > 1 && si !== -1;
                 return (
-                  <div key={e.id} style={lhRow(e.subject, { background:"#fff", border:"1px solid #E7E1D4", borderRadius:"0.7rem", padding:"0.65rem 0.85rem", marginBottom:"0.5rem" })}>
+                  <div key={e.id} {...(canMove ? reorderRowProps("lh-today", e.subject, dropToday) : {})} data-testid={"lh-today-row-" + e.id} style={lhRow(e.subject, { background:"#fff", border:"1px solid #E7E1D4", borderRadius:"0.7rem", padding:"0.65rem 0.85rem", marginBottom:"0.5rem", WebkitTouchCallout:"none", userSelect:"none" })}>
                     <div style={lhIn({ display:"flex", alignItems:"flex-start", gap:"0.5rem" })}>
                       <input type="checkbox" checked={!!e.done} onChange={function(){ saveEntriesFor(todayIso, entries.map(function(x){ return x.id===e.id ? Object.assign({},x,{done:!x.done}) : x; })); }} style={lhIn({ cursor:"pointer", flexShrink:0, marginTop:"2px" })}/>
                       <div style={lhIn({ flex:1 })}>
@@ -16072,11 +16084,18 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
                         </div>
                         {e.notes && <div style={lhIn({ fontSize:"0.76rem", color:"#8a8578", marginTop:"0.2rem" })}>{e.notes}</div>}
                       </div>
+                      {canMove && <span style={lhIn({ display:"flex", gap:"0.15rem", flexShrink:0 })}>
+                        <button type="button" data-testid={"lh-today-up-" + e.id} aria-label={"Move " + e.subject + " up"} disabled={si === 0} onClick={function(){ moveToday(e.subject, -1); }}
+                          style={lhIn({ width:44, height:44, borderRadius:"0.6rem", border:"1px solid #E7E1D4", background:"#FBF9F4", color:"#5a564c", cursor: si === 0 ? "default" : "pointer", opacity: si === 0 ? 0.35 : 1, fontSize:"1rem" })}>↑</button>
+                        <button type="button" data-testid={"lh-today-down-" + e.id} aria-label={"Move " + e.subject + " down"} disabled={si === savedShown.length - 1} onClick={function(){ moveToday(e.subject, 1); }}
+                          style={lhIn({ width:44, height:44, borderRadius:"0.6rem", border:"1px solid #E7E1D4", background:"#FBF9F4", color:"#5a564c", cursor: si === savedShown.length - 1 ? "default" : "pointer", opacity: si === savedShown.length - 1 ? 0.35 : 1, fontSize:"1rem" })}>↓</button>
+                      </span>}
                       <button type="button" onClick={function(){ saveEntriesFor(todayIso, entries.filter(function(x){ return x.id!==e.id; })); }} style={lhIn({ background:"none", border:"none", cursor:"pointer", color:LH_ROSE, fontSize:"0.75rem" })}>✕</button>
                     </div>
                   </div>
                 );
-              })}
+              });
+              })()}
             </SectionShell>
           </div>
         );
@@ -16730,7 +16749,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
                 );
               }
               return (
-                <div key={r.id} data-testid={"lh-subject-row-" + ri}
+                <div key={r.id} data-testid={"lh-subject-row-" + ri} {...(subjectRecords.length > 1 ? reorderRowProps("lh-curriculum", r.id, function(from, to){ saveSubjectRecords(moveSubjectTo(subjectRecords, from, to)); }) : {})}
                   onDragOver={function(e){ if (Array.prototype.indexOf.call(e.dataTransfer.types || [], "text/af-subject") !== -1) e.preventDefault(); }}
                   onDrop={function(e){ var from = e.dataTransfer.getData("text/af-subject"); if (from && from !== r.id) { e.preventDefault(); saveSubjectRecords(moveSubjectTo(subjectRecords, from, r.id)); } }}
                   style={lhRow(r.subject, { background:"#fff", border:"1px solid #E7E1D4", borderRadius:"0.7rem", padding:"0.6rem 0.85rem", marginBottom:"0.45rem", display:"flex", alignItems:"flex-start", gap:"0.5rem" })}>

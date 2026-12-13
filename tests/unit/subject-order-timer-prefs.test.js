@@ -39,7 +39,7 @@ describe("subject order", function () {
   it("every subject reader in Lighthouse goes through the order", function () {
     var app = fs.readFileSync("src/App.jsx", "utf8");
     expect(app).toContain("if (curricula.length > 0) return sortSubjects(curricula);");
-    expect(app).toContain("sortBySubject(entries, function(e){ return e && e.subject; }, subjectRecords).map(");
+    expect(app).toContain("var todaySorted = sortBySubject(entries, function(e){ return e && e.subject; }, subjectRecords);");
     expect(app.split("var subjects = sortBySubject(plan.subjects || []").length - 1).toBe(2);
     // editing a subject keeps its place
     expect(app).toContain("x.id===r.id ? Object.assign({}, x, { id:r.id, subject:s,");
@@ -81,5 +81,39 @@ describe("focus-block setup remembered per child", function () {
     expect(fs.readFileSync("src/App.jsx", "utf8")).toContain('"lh_focus_minutes", "lh_focus_prefs"];');
     var blob = { lh_focus_prefs: { p_jun: { subjects: { Math: { mins: 25, on: true } }, breaks: true, updatedAt: 1 } } };
     expect(sanitizeHouseholdData(blob).lh_focus_prefs).toEqual(blob.lh_focus_prefs);
+  });
+});
+
+describe("reorder everywhere (one shared helper)", function () {
+  var R = [{ id: "c1", subject: "Math" }, { id: "c2", subject: "Reading" }, { id: "c3", subject: "Art" }];
+  it("moveItem moves one place and stops at the ends", function () {
+    var m = require("../../src/lib/subjectOrder.js");
+    expect(m.moveItem(["a", "b", "c"], 2, -1)).toEqual(["a", "c", "b"]);
+    expect(m.moveItem(["a", "b", "c"], 0, -1)).toEqual(["a", "b", "c"]);
+  });
+  it("Today: moving among the shown subjects moves it in the child's full order", async function () {
+    var m = await import("../../src/lib/subjectOrder.js");
+    // Today shows Math and Art only; Art up → before Math; Reading keeps its place after
+    expect(names(m.sortSubjects(m.moveSubjectAmong(R, ["Math", "Art", "Art"], "Art", -1)))).toEqual(["Art", "Math", "Reading"]);
+    expect(m.moveSubjectAmong(R, ["Math", "Art"], "Math", -1)).toBeNull();   // already first
+    expect(m.moveSubjectAmong(R, ["Music", "Art"], "Music", 1)).toBeNull();  // not a saved subject
+    expect(names(m.sortSubjects(m.moveSubjectByName(R, "Art", "Math")))).toEqual(["Art", "Math", "Reading"]);
+  });
+  it("Keep this order: saves the chosen order as the child's order", async function () {
+    var m = await import("../../src/lib/subjectOrder.js");
+    var out = m.applyOrder(R, ["Reading", "Art", "Math"]);
+    expect(names(m.sortSubjects(out))).toEqual(["Reading", "Art", "Math"]);
+    expect(out.every(function (r) { return typeof r.order === "number"; })).toBe(true);
+  });
+  it("Up next: reorders the rest of today's block only; breaks stay between subjects", async function () {
+    var fb = await import("../../src/lib/focusBlock.js");
+    var steps = fb.buildSteps([{ subject: "Math", mins: 20, on: true }, { subject: "Reading", mins: 20, on: true }, { subject: "Art", mins: 20, on: true }, { subject: "Science", mins: 20, on: true }], true);
+    var run = fb.startRun("k", "K", steps, 0); // on Math
+    var reading = steps.filter(function (s) { return s.subject === "Reading"; })[0];
+    var after = fb.moveUpNext(run, reading.id, 1);
+    expect(after.steps.map(function (s) { return s.kind === "break" ? "|" : s.subject; })).toEqual(["Math", "|", "Art", "|", "Reading", "|", "Science"]);
+    expect(after.steps[0].id).toBe(run.steps[0].id);           // current step untouched
+    var math = steps[0];
+    expect(fb.moveUpNext(run, math.id, 1)).toEqual(run);         // the running step can't move
   });
 });

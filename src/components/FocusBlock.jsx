@@ -12,10 +12,12 @@ import { useFocusTools } from "../lib/useFocusTools.js";
 import {
   buildSteps, startRun, loadRun, saveRun, runningKids, currentStep, upNext, leftMs, isPaused, reachedZero, markTimeUp,
   pause, resume, addFive, finishStep, endBlock, logMinutes, loadMinutes, subjectTotals, fmtMins, fmtClock, clampMins,
-  DEFAULT_SUBJECT_MINS, BREAK_MINS, RUN_EVENT, MINUTES_KEY, prefsFor, savePrefs, setupRows,
+  DEFAULT_SUBJECT_MINS, BREAK_MINS, RUN_EVENT, MINUTES_KEY, prefsFor, savePrefs, setupRows, moveUpNext,
 } from "../lib/focusBlock.js";
 import { audioReady, chime } from "../lib/rhythmSound.js";
 import { focusKeepAwake } from "../lib/keepAwake.js";
+import { moveItem } from "../lib/subjectOrder.js";
+import { reorderRowProps } from "../lib/reorderDrag.js";
 
 var NAVY = "#1B2B44", BG = "#EEF3F2", TEAL = "#2F7E76", GOLD = "#C8A253", GOLD_BG = "#F6EBCF", MUTED = "#4F5D6E", CREAM = "#FBF7EF";
 var PLAYFAIR = "'Playfair Display', Georgia, serif";
@@ -25,6 +27,7 @@ var BREAK_LINE = "Move! Water, stretch, back soon.";
 
 function firstName(n) { return String(n || "").trim().split(/\s+/)[0] || "School"; }
 var btn = { minHeight: 44, padding: "0 18px", borderRadius: 22, fontFamily: LATO, fontSize: 16, fontWeight: 700, cursor: "pointer" };
+function arrowBtn(off) { return { width: 44, height: 44, border: "none", background: "transparent", color: off ? "#C9C2B4" : NAVY, fontSize: 18, fontWeight: 700, cursor: off ? "default" : "pointer", padding: 0 }; }
 
 // ── Plan › Today button ─────────────────────────────────────────────────────
 // subjects: [{ subject, note }] in the child's order.
@@ -34,7 +37,7 @@ export function FocusBlockStart(props) {
   var running = !!loadRun(props.kidId);
   return (
     <button type="button" data-testid="focus-block-start"
-      onClick={function () { if (running) focusKeepAwake().start(); try { window.dispatchEvent(new CustomEvent(SETUP_EVENT, { detail: { kidId: props.kidId, kidName: props.kidName, subjects: props.subjects || [] } })); } catch { /* no window */ } }}
+      onClick={function () { if (running) focusKeepAwake().start(); try { window.dispatchEvent(new CustomEvent(SETUP_EVENT, { detail: { kidId: props.kidId, kidName: props.kidName, subjects: props.subjects || [], onSaveOrder: props.onSaveOrder } })); } catch { /* no window */ } }}
       style={Object.assign({}, btn, { width: "100%", border: "none", background: TEAL, color: "#fff", marginBottom: "0.75rem", fontSize: 17 })}>
       {running ? "Resume focus block" : "Start focus block"}
     </button>
@@ -96,6 +99,11 @@ function Setup(props) {
   var [rows, setRows] = useState(function () { return setupRows(props.subjects || [], prefsFor(props.kidId)); });
   var [breaks, setBreaks] = useState(function () { var p = prefsFor(props.kidId); return p ? p.breaks !== false : true; });
   function upd(i, patch) { setRows(function (p) { return p.map(function (r, j) { return j === i ? Object.assign({}, r, patch) : r; }); }); }
+  // Reorder this block (shared moveItem); "Keep this order" also saves it as
+  // the child's usual subject order when the block starts.
+  var [keepOrder, setKeepOrder] = useState(true);
+  function moveRow(i, dir) { setRows(function (p) { return moveItem(p, i, dir); }); }
+  function dropRow(from, to) { setRows(function (p) { var a = p.findIndex(function (r) { return r.subject === from; }), b = p.findIndex(function (r) { return r.subject === to; }); if (a < 0 || b < 0) return p; var n = p.slice(); var m = n.splice(a, 1)[0]; n.splice(b, 0, m); return n; }); }
   var count = rows.filter(function (r) { return r.on; }).length;
   function Switch(p) {
     return (
@@ -118,7 +126,11 @@ function Setup(props) {
         <div style={{ background: "#fff", border: "1px solid #E7DFD0", borderRadius: 16, overflow: "hidden" }}>
           {rows.map(function (r, i) {
             return (
-              <div key={r.subject + i} data-testid={"fb-row-" + i} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 8px 8px 14px", borderTop: i ? "1px solid #EFE8DA" : "none", opacity: r.on ? 1 : 0.55 }}>
+              <div key={r.subject} data-testid={"fb-row-" + i} {...(rows.length > 1 ? reorderRowProps("fb-setup", r.subject, dropRow) : {})} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 8px 8px 10px", borderTop: i ? "1px solid #EFE8DA" : "none", opacity: r.on ? 1 : 0.55, WebkitTouchCallout: "none", userSelect: "none" }}>
+                {rows.length > 1 && <span style={{ display: "flex", flexDirection: "column", flexShrink: 0 }}>
+                  <button type="button" data-testid={"fb-up-" + i} aria-label={"Move " + r.subject + " up"} disabled={i === 0} onClick={function () { moveRow(i, -1); }} style={arrowBtn(i === 0)}>↑</button>
+                  <button type="button" data-testid={"fb-down-" + i} aria-label={"Move " + r.subject + " down"} disabled={i === rows.length - 1} onClick={function () { moveRow(i, 1); }} style={arrowBtn(i === rows.length - 1)}>↓</button>
+                </span>}
                 <div style={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 700, overflowWrap: "anywhere" }}>{r.subject}</div>
                 <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 14, color: MUTED }}>
                   <input type="number" inputMode="numeric" min={1} max={120} value={r.mins} disabled={!r.on} data-testid={"fb-mins-" + i} aria-label={r.subject + " minutes"}
@@ -131,6 +143,12 @@ function Setup(props) {
             );
           })}
         </div>
+        {rows.length > 1 && props.onSaveOrder && (
+          <label data-testid="fb-keep-order" style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44, marginTop: 8, fontSize: 15, color: NAVY, cursor: "pointer" }}>
+            <input type="checkbox" checked={keepOrder} onChange={function (e) { setKeepOrder(e.target.checked); }} style={{ width: 22, height: 22, accentColor: TEAL }} />
+            Keep this order (also changes {firstName(props.kidName)}'s usual order)
+          </label>
+        )}
         <div style={{ display: "flex", alignItems: "center", gap: 8, background: GOLD_BG, borderRadius: 16, padding: "8px 8px 8px 14px", marginTop: 12 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 16, fontWeight: 700 }}>Brain break between subjects</div>
@@ -145,6 +163,7 @@ function Setup(props) {
               audioReady(); focusKeepAwake().start();
               var chosen = rows.map(function (r) { return Object.assign({}, r, { mins: clampMins(r.mins) }); });
               savePrefs(props.kidId, chosen, breaks); // remembered for next time (synced)
+              if (keepOrder && props.onSaveOrder) props.onSaveOrder(chosen.map(function (r) { return r.subject; }));
               props.onStart(buildSteps(chosen, breaks));
             }}
             style={Object.assign({}, btn, { flex: 2, border: "none", background: count ? TEAL : "#9DBFBA", color: "#fff", cursor: count ? "pointer" : "default" })}>Start</button>
@@ -291,10 +310,22 @@ function Timer(props) {
               {upNext(run, 3).length === 0 && <div style={{ fontSize: 15, color: MUTED, padding: "6px 0" }}>Last one. Almost there!</div>}
               {upNext(run, 3).map(function (s, i) {
                 var b = s.kind === "break";
+                var upcoming = run.steps.slice(run.idx + 1).filter(function (x) { return x.kind === "subject"; });
+                var ui = b ? -1 : upcoming.findIndex(function (x) { return x.id === s.id; });
+                var movable = !b && upcoming.length > 1;
                 return (
-                  <div key={s.id} data-testid={"fb-next-" + i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", margin: "4px -6px 0", borderRadius: 12, background: b ? GOLD_BG : "transparent", color: b ? "#86681F" : NAVY }}>
+                  <div key={s.id} data-testid={"fb-next-" + i} {...(movable ? reorderRowProps("fb-upnext", s.id, function (from, to) {
+                    var cur = loadRun(kidId) || run; var seq = cur.steps.slice(cur.idx + 1).filter(function (x) { return x.kind === "subject"; });
+                    var a = seq.findIndex(function (x) { return x.id === from; }), z = seq.findIndex(function (x) { return x.id === to; });
+                    var r2 = cur; for (var k = a; k !== z && a >= 0 && z >= 0; k += (z > a ? 1 : -1)) r2 = moveUpNext(r2, from, z > a ? 1 : -1);
+                    setRun(r2);
+                  }) : {})} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", margin: "4px -6px 0", borderRadius: 12, background: b ? GOLD_BG : "transparent", color: b ? "#86681F" : NAVY }}>
                     <span style={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 700, overflowWrap: "anywhere" }}>{s.subject}</span>
                     <span style={{ fontSize: 15, fontVariantNumeric: "tabular-nums" }}>{s.mins + " min"}</span>
+                    {movable && <span style={{ display: "flex", flexShrink: 0 }}>
+                      <button type="button" data-testid={"fb-next-up-" + i} aria-label={"Move " + s.subject + " earlier"} disabled={ui === 0} onClick={function () { setRun(moveUpNext(run, s.id, -1)); }} style={arrowBtn(ui === 0)}>↑</button>
+                      <button type="button" data-testid={"fb-next-down-" + i} aria-label={"Move " + s.subject + " later"} disabled={ui === upcoming.length - 1} onClick={function () { setRun(moveUpNext(run, s.id, 1)); }} style={arrowBtn(ui === upcoming.length - 1)}>↓</button>
+                    </span>}
                   </div>
                 );
               })}
@@ -331,7 +362,7 @@ export default function FocusBlockMount() {
       var d = (e && e.detail) || {};
       if (!d.kidId) return;
       if (loadRun(d.kidId)) { setOpenKid(d.kidId); return; }
-      setSetup({ kidId: d.kidId, kidName: d.kidName || "", subjects: Array.isArray(d.subjects) ? d.subjects : [] });
+      setSetup({ kidId: d.kidId, kidName: d.kidName || "", subjects: Array.isArray(d.subjects) ? d.subjects : [], onSaveOrder: typeof d.onSaveOrder === "function" ? d.onSaveOrder : null });
     }
     function onRun() { /* a run changed elsewhere (other tab) — the Timer re-reads on tick */ }
     window.addEventListener(SETUP_EVENT, onSetup);
@@ -348,7 +379,7 @@ export default function FocusBlockMount() {
   if (!on) return null;
   return (
     <>
-      {setup && <Setup kidId={setup.kidId} kidName={setup.kidName} subjects={setup.subjects} onClose={function () { setSetup(null); }}
+      {setup && <Setup kidId={setup.kidId} kidName={setup.kidName} subjects={setup.subjects} onSaveOrder={setup.onSaveOrder} onClose={function () { setSetup(null); }}
         onStart={function (steps) {
           if (!steps.length) return;
           saveRun(setup.kidId, startRun(setup.kidId, setup.kidName, steps, Date.now()));

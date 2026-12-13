@@ -18,6 +18,7 @@
 //        durMs, timeUp, startedAt }
 // Step: { id, kind: "subject"|"break", subject, mins, note }
 import { timeLeftMs, pauseRun, resumeRun, extendRun, isRunning } from "./rhythm.js";
+import { moveItem } from "./subjectOrder.js";
 
 export var MINUTES_KEY = "lh_focus_minutes";
 var MINUTES_LS = "af_" + MINUTES_KEY;
@@ -272,4 +273,22 @@ export function mergeFocusPrefs(local, remote) {
     out[kid] = !y ? x : !x ? y : (x.updatedAt > y.updatedAt ? x : y);
   });
   return out;
+}
+
+// "Up next" reordering while a block runs: moves one upcoming SUBJECT step
+// past the next/previous upcoming subject. Breaks keep their places (between
+// subjects), the current step is never moved, and only this run changes —
+// not the child's saved order. Uses the shared moveItem (src/lib/subjectOrder.js).
+export function moveUpNext(run, stepId, dir) {
+  if (!run || !Array.isArray(run.steps)) return run;
+  var head = run.steps.slice(0, run.idx + 1), rest = run.steps.slice(run.idx + 1);
+  var slots = [];
+  rest.forEach(function (st, i) { if (st && st.kind === "subject") slots.push(i); });
+  var seq = slots.map(function (i) { return rest[i]; });
+  var pos = seq.findIndex(function (st) { return st.id === stepId; });
+  if (pos < 0) return run;
+  var moved = moveItem(seq, pos, dir);
+  var nextRest = rest.slice();
+  slots.forEach(function (slot, k) { nextRest[slot] = moved[k]; });
+  return Object.assign({}, run, { steps: head.concat(nextRest) });
 }

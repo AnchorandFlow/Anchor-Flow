@@ -57,3 +57,47 @@ export function sortBySubject(items, getName, records) {
     return { it: it, k: k < 0 ? 1e6 : k, i: i };
   }).sort(function (a, b) { return a.k - b.k || a.i - b.i; }).map(function (x) { return x.it; });
 }
+
+// ── shared by every reorderable list ────────────────────────────────────────
+// Move list[index] one place up (-1) or down (+1). New array; unchanged at the ends.
+export function moveItem(list, index, dir) {
+  var a = Array.isArray(list) ? list.slice() : [];
+  var j = index + (dir < 0 ? -1 : 1);
+  if (index < 0 || index >= a.length || j < 0 || j >= a.length) return a;
+  var t = a[index]; a[index] = a[j]; a[j] = t;
+  return a;
+}
+
+function norm(s) { return String(s || "").trim().toLowerCase(); }
+function recordByName(records, name) { return sortSubjects(records).filter(function (r) { return norm(r && r.subject) === norm(name); })[0] || null; }
+
+// Lighthouse Today: move subject `name` past its neighbour among the subjects
+// a list shows (`shownNames`, in the order shown), in the child's full order.
+// Returns the new records (order written), or null if it can't move (not a
+// saved subject, or already at that end of the list).
+export function moveSubjectAmong(records, shownNames, name, dir) {
+  var seen = [];
+  (shownNames || []).forEach(function (n) { if (recordByName(records, n) && seen.map(norm).indexOf(norm(n)) === -1) seen.push(n); });
+  var i = seen.map(norm).indexOf(norm(name));
+  var j = i + (dir < 0 ? -1 : 1);
+  if (i < 0 || j < 0 || j >= seen.length) return null;
+  return moveSubjectTo(records, recordByName(records, name).id, recordByName(records, seen[j]).id);
+}
+// Drag in Today: put subject `fromName` where `toName` is.
+export function moveSubjectByName(records, fromName, toName) {
+  var a = recordByName(records, fromName), b = recordByName(records, toName);
+  if (!a || !b || a.id === b.id) return null;
+  return moveSubjectTo(records, a.id, b.id);
+}
+
+// Save a chosen order of subject names as the child's order. Subjects not in
+// `names` keep their places; the named ones fill the named ones' places in
+// the given order.
+export function applyOrder(records, names) {
+  var list = sortSubjects(records);
+  var wanted = (names || []).map(function (n) { return recordByName(list, n); }).filter(Boolean);
+  var ids = wanted.map(function (r) { return r.id; });
+  var q = wanted.slice();
+  return list.map(function (r) { return ids.indexOf(r.id) !== -1 ? q.shift() : r; })
+    .map(function (r, i) { return Object.assign({}, r, { order: i }); });
+}
