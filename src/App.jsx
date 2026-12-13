@@ -3003,6 +3003,16 @@ function markKeyDirty(key) {
   } catch(e) {}
 }
 
+// Ask for the normal debounced push after a write that nothing else would
+// push: mark the key dirty now (same guards as above), then send
+// af-data-changed once the current setter has run — HomeFlow's listener pushes
+// every dirty key ~3s later. For keys outside HomeFlow's push watch list and
+// CRITICAL_IMMEDIATE_KEYS (see tests/unit/sync-push-coverage.test.js).
+function requestPush(key) {
+  markKeyDirty(key);
+  setTimeout(function(){ try { window.dispatchEvent(new CustomEvent("af-data-changed", { detail: { key: key } })); } catch(e) {} }, 0);
+}
+
 // OB-0 gap 2 — feature toggles. HomeFlow (where these are set, via Settings
 // or handleOnboardingComplete) and FlowWrapper (where PILLARS reads them for
 // nav gating) are sibling components, not parent/child — useSaved alone
@@ -4591,8 +4601,11 @@ function createLocalBackup() {
   const [modal,setModal]                       = useState(null);
   const [flowMode,setFlowMode]                 = useSaved("flowMode","Smooth");
   const [people,setPeople]                     = useSaved("people",[{id:uid(),name:"You",color:"#6A9BB5"},{id:uid(),name:"Partner",color:"#7a9e8e"}]);
-  const [workSchedules,setWorkSchedules]       = useSaved("work_schedules",{});
-  const [countdowns,setCountdowns]             = useSaved("countdowns",[]);
+  const [workSchedules,_setWorkSchedulesSaved] = useSaved("work_schedules",{});
+  const [countdowns,_setCountdownsSaved]       = useSaved("countdowns",[]);
+  // Not in the push watch list: every change asks for a push (requestPush).
+  function setWorkSchedules(next){ _setWorkSchedulesSaved(next); requestPush("work_schedules"); }
+  function setCountdowns(next){ _setCountdownsSaved(next); requestPush("countdowns"); }
   const [tasks,setTasks]                       = useSaved("tasks",[]);
   // meals — sanitized at read time; rolls over to next week's plan if the calendar week has changed
   const [meals, setMealsRaw] = useState(() => {
@@ -4966,14 +4979,14 @@ function createLocalBackup() {
   // race; _setX still runs too, for React state (so the toggle itself
   // re-renders) — redundant with this write, but idempotent and harmless.
   function dispatchFeaturesChanged(){ try{ window.dispatchEvent(new CustomEvent("af-features-changed")); }catch(e){} }
-  function setTidePoolEnabled(v){ try{ localStorage.setItem("af_tidePoolEnabled", JSON.stringify(v)); }catch(e){} _setTidePoolEnabled(v); dispatchFeaturesChanged(); }
-  function setLighthouseEnabled(v){ try{ localStorage.setItem("af_lighthouseEnabled", JSON.stringify(v)); }catch(e){} _setLighthouseEnabled(v); dispatchFeaturesChanged(); }
-  function setCelebrationsEnabled(v){ try{ localStorage.setItem("af_celebrationsEnabled", JSON.stringify(v)); }catch(e){} _setCelebrationsEnabled(v); dispatchFeaturesChanged(); }
-  function setMealsEnabled(v){ try{ localStorage.setItem("af_mealsEnabled", JSON.stringify(v)); }catch(e){} _setMealsEnabled(v); dispatchFeaturesChanged(); }
-  function setCareerEnabled(v){ try{ localStorage.setItem("af_careerEnabled", JSON.stringify(v)); }catch(e){} _setCareerEnabled(v); dispatchFeaturesChanged(); }
-  function setSafeHarborEnabled(v){ try{ localStorage.setItem("af_safeHarborEnabled", JSON.stringify(v)); }catch(e){} _setSafeHarborEnabled(v); dispatchFeaturesChanged(); }
-  function setCompassEnabled(v){ try{ localStorage.setItem("af_compassEnabled", JSON.stringify(v)); }catch(e){} _setCompassEnabled(v); dispatchFeaturesChanged(); }
-  function setRipplesEnabled(v){ try{ localStorage.setItem("af_ripplesEnabled", JSON.stringify(v)); }catch(e){} _setRipplesEnabled(v); dispatchFeaturesChanged(); }
+  function setTidePoolEnabled(v){ try{ localStorage.setItem("af_tidePoolEnabled", JSON.stringify(v)); }catch(e){} _setTidePoolEnabled(v); dispatchFeaturesChanged(); requestPush("tidePoolEnabled"); }
+  function setLighthouseEnabled(v){ try{ localStorage.setItem("af_lighthouseEnabled", JSON.stringify(v)); }catch(e){} _setLighthouseEnabled(v); dispatchFeaturesChanged(); requestPush("lighthouseEnabled"); }
+  function setCelebrationsEnabled(v){ try{ localStorage.setItem("af_celebrationsEnabled", JSON.stringify(v)); }catch(e){} _setCelebrationsEnabled(v); dispatchFeaturesChanged(); requestPush("celebrationsEnabled"); }
+  function setMealsEnabled(v){ try{ localStorage.setItem("af_mealsEnabled", JSON.stringify(v)); }catch(e){} _setMealsEnabled(v); dispatchFeaturesChanged(); requestPush("mealsEnabled"); }
+  function setCareerEnabled(v){ try{ localStorage.setItem("af_careerEnabled", JSON.stringify(v)); }catch(e){} _setCareerEnabled(v); dispatchFeaturesChanged(); requestPush("careerEnabled"); }
+  function setSafeHarborEnabled(v){ try{ localStorage.setItem("af_safeHarborEnabled", JSON.stringify(v)); }catch(e){} _setSafeHarborEnabled(v); dispatchFeaturesChanged(); requestPush("safeHarborEnabled"); }
+  function setCompassEnabled(v){ try{ localStorage.setItem("af_compassEnabled", JSON.stringify(v)); }catch(e){} _setCompassEnabled(v); dispatchFeaturesChanged(); requestPush("compassEnabled"); }
+  function setRipplesEnabled(v){ try{ localStorage.setItem("af_ripplesEnabled", JSON.stringify(v)); }catch(e){} _setRipplesEnabled(v); dispatchFeaturesChanged(); requestPush("ripplesEnabled"); }
   // showEmojis — household setting for the af_redesign look (default OFF;
   // pillar + lock icons always show regardless, see src/design/tokens.js).
   // 3-place pattern: SYNC_KEYS (sync-core.js) + this useSaved/setter +
@@ -6635,7 +6648,7 @@ Respond ONLY with valid JSON array, no markdown:
       { emoji:"🩺", label:"Work" }
     ];
   }
-  function saveCalMarkerTypes(t){ try { localStorage.setItem("af_cal_marker_types", JSON.stringify(t)); } catch(e){} }
+  function saveCalMarkerTypes(t){ try { localStorage.setItem("af_cal_marker_types", JSON.stringify(t)); } catch(e){} requestPush("cal_marker_types"); }
 
   function localDateStr(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
   function calDayFromStr(str){ if(!str)return null; const [y,m,d]=str.split("-").map(Number); return new Date(y,m-1,d); }
@@ -10706,7 +10719,7 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
           var WEEK_LABELS=["Week 1","Week 2","Week 3","Week 4"];
           var monthKey="af_monthMeals";
           function getMonthMeals(){try{return JSON.parse(localStorage.getItem(monthKey)||"{}");}catch{return{};}}
-          function saveMonthMeals(d){try{localStorage.setItem(monthKey,JSON.stringify(d));}catch{} markKeyDirty("monthMeals");}
+          function saveMonthMeals(d){try{localStorage.setItem(monthKey,JSON.stringify(d));}catch{} requestPush("monthMeals");}
           var monthMeals=getMonthMeals();
           return(
             <div>
@@ -14211,9 +14224,13 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
 
     const CAT_LABELS = {all:"All",family:"Family",home:"Home",personal:"Personal"};
 
-    var [coveLists, setCoveLists] = useSaved("cove_lists_v1", []);
-    var [coveItemsMap, setCoveItemsMap] = useSaved("cove_items_v1", {});
-    var [coveSectionsMap, setCoveSectionsMap] = useSaved("cove_sections_v1", {});
+    var [coveLists, _setCoveListsSaved] = useSaved("cove_lists_v1", []);
+    var [coveItemsMap, _setCoveItemsMapSaved] = useSaved("cove_items_v1", {});
+    var [coveSectionsMap, _setCoveSectionsMapSaved] = useSaved("cove_sections_v1", {});
+    // Not in the push watch list: every change asks for a push (requestPush).
+    function setCoveLists(next) { _setCoveListsSaved(next); requestPush("cove_lists_v1"); }
+    function setCoveItemsMap(next) { _setCoveItemsMapSaved(next); requestPush("cove_items_v1"); }
+    function setCoveSectionsMap(next) { _setCoveSectionsMapSaved(next); requestPush("cove_sections_v1"); }
     // Notes rebuild — simple {id,title,body,color,createdAt,updatedAt} shape,
     // no private/createdBy. Null-guard kept: a stray null entry (this file's
     // well-documented recurring bug class for synced arrays) would otherwise
@@ -15333,7 +15350,11 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
     }
 
     var [lighthouse, setLighthouse] = useSaved("lighthouse", defaultLighthouse());
-    var [schoolData, setSchoolData] = useSaved("schoolData", {});
+    var [schoolData, _setSchoolDataSaved] = useSaved("schoolData", {});
+    // schoolData isn't in HomeFlow's push watch list: every Lighthouse write
+    // (attendance, week plan, school info, homeschool fields, break goals,
+    // subjects) asks for a push (requestPush).
+    function setSchoolData(next) { _setSchoolDataSaved(next); requestPush("schoolData"); }
     var [activeChild, _setActiveChild] = React.useState(function(){ try { var s = sessionStorage.getItem("af_learningActiveChild"); if (s) return s; } catch(_e) {} return null; });
     var [learningSubTab, _setLearningSubTab] = React.useState(function(){ try { var s = sessionStorage.getItem("af_learningSubTab"); if (s && (s !== "rhythm" || RHYTHM_V1) && (s !== "badges" || BADGES_V1)) return s; } catch(_e) {} return "overview"; });
     function setActiveChild(id) { _setActiveChild(id); try { if (id) sessionStorage.setItem("af_learningActiveChild", id); else sessionStorage.removeItem("af_learningActiveChild"); } catch(_e) {} }
@@ -15869,11 +15890,6 @@ Always return exactly 3 meals. Use only the ingredients provided plus assumed pa
           next[activeChild] = Object.assign({}, existingChild, { homeschool: Object.assign({}, existingHs, { curricula: list }) });
           return next;
         });
-        // schoolData isn't in HomeFlow's push watch list, so a subject add /
-        // edit / delete / reorder sat unsent until some other change pushed.
-        // Ask for the normal debounced push once the setter has marked the key
-        // dirty (same pattern as setNextWeekMeals).
-        setTimeout(function(){ try{ window.dispatchEvent(new CustomEvent("af-data-changed",{detail:{key:"schoolData"}})); }catch(_e){ /* no window */ } },0);
       }
       var subjectRecords = effectiveSubjectRecords();
       var subjectNameList = subjectRecords.map(function(r){ return r.subject; });

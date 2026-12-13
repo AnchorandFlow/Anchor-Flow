@@ -284,6 +284,32 @@ async function run() {
       Object.getOwnPropertyDescriptor(proto, "value").set.call(te, tm[2]);
       te.dispatchEvent(new Event("input", { bubbles: true }));
       await wait(300);
+    } else if (click && click.indexOf("!blur:") === 0) {
+      // "!blur:<css selector>" moves focus off a field (fires its onBlur save)
+      var be = document.querySelector(click.slice(6));
+      if (!be) { errors.push("not found: " + click); continue; }
+      be.blur();
+      await wait(400);
+    } else if (click && click.indexOf("!key:") === 0) {
+      // "!key:<css selector>|<Key>" presses a key in a field (e.g. Enter to create)
+      var km = /^!key:([^|]+)\|(.+)$/.exec(click);
+      var ke = km && document.querySelector(km[1]);
+      if (!ke) { errors.push("not found: " + click); continue; }
+      ke.focus();
+      ["keydown", "keypress", "keyup"].forEach(function (t) { ke.dispatchEvent(new KeyboardEvent(t, { key: km[2], code: km[2], bubbles: true, cancelable: true })); });
+      await wait(400);
+    } else if (click && click.indexOf("!clicknear:") === 0) {
+      // "!clicknear:<label text>" clicks the button sitting beside that label
+      // (e.g. an unlabelled switch in a Settings row)
+      var want = click.slice(11);
+      var lab = Array.from(root().querySelectorAll("div, span, label")).filter(function (e) { return e.offsetParent && (e.textContent || "").replace(/\s+/g, " ").trim() === want; }).pop();
+      var hit = null;
+      for (var up = lab; up && !hit; up = up.parentElement) {
+        hit = Array.from(up.querySelectorAll("button")).filter(function (b) { return !b.contains(lab) && !lab.contains(b); })[0] || null;
+      }
+      if (!hit) { errors.push("not found: " + click); continue; }
+      hit.click();
+      await wait(500);
     } else if (click && click.indexOf("!event:") === 0) {
       // "!event:<name>:<json detail>" dispatches a window event (e.g. the
       // in-app confirm, which no harness screen opens by itself)
